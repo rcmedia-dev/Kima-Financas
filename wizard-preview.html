@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kima Finance — Protótipo de Wizards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #1c2535;
+    --muted: #8790a0;
+    --line: #edf0f4;
+    --blue: #1f63b5;
+    --blue-dark: #174f96;
+    --blue-soft: #edf4fc;
+    --blue-tint: #f5f9fe;
+    --canvas: #f5f7fa;
+    --green: #20a879;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--canvas);
+    font-family: "DM Sans", sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid #1f63b533; outline-offset: 2px;
+  }
+
+  /* ---------- Moldura do protótipo ---------- */
+  .proto-bar {
+    position: sticky; top: 0; z-index: 60;
+    display: flex; align-items: center; gap: 14px;
+    height: 54px; padding: 0 20px;
+    background: #101827; color: #fff;
+  }
+  .proto-bar strong { font-family: Manrope, sans-serif; font-size: 14px; letter-spacing: -.3px; }
+  .proto-bar .tag {
+    padding: 3px 8px; border-radius: 20px;
+    background: #ffffff1a; color: #b9c6da; font-size: 10px; font-weight: 600;
+    letter-spacing: .6px; text-transform: uppercase;
+  }
+  .proto-bar .spacer { flex: 1; }
+  .proto-bar small { color: #8b9ab0; font-size: 11px; }
+
+  .layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: calc(100vh - 54px); }
+
+  .flow-rail { padding: 20px 12px; background: #fff; border-right: 1px solid #e8edf3; }
+  .rail-caption { padding: 0 10px 10px; color: #a0a7b3; font-size: 9px; font-weight: 700; letter-spacing: 1.15px; }
+  .rail-item {
+    width: 100%; display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px; margin-bottom: 4px;
+    border: 0; border-radius: 9px; background: transparent; text-align: left;
+    transition: background .15s, color .15s;
+  }
+  .rail-item:hover { background: var(--blue-tint); }
+  .rail-item.active { background: linear-gradient(100deg, #1f63b5, #3378c8); color: #fff; box-shadow: 0 4px 10px #1f63b526; }
+  .rail-num {
+    width: 22px; height: 22px; flex-shrink: 0;
+    display: grid; place-items: center; border-radius: 7px;
+    background: #eef3fa; color: #4c78a7; font-size: 10px; font-weight: 700;
+  }
+  .rail-item.active .rail-num { background: #ffffff26; color: #fff; }
+  .rail-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .rail-copy strong { font-size: 11.5px; font-weight: 600; }
+  .rail-copy small { color: #929aa8; font-size: 10px; line-height: 1.35; }
+  .rail-item.active .rail-copy small { color: #d3e2f5; }
+  .rail-note {
+    margin-top: 16px; padding: 12px; border-radius: 9px;
+    background: #fbfcfe; border: 1px solid #eceef2;
+    color: #7c8595; font-size: 10px; line-height: 1.5;
+  }
+  .rail-note b { color: #4c566a; }
+
+  /* ---------- Palco com a app por trás ---------- */
+  .stage { position: relative; padding: 26px 26px 80px; overflow: hidden; }
+  .stage::before {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(900px 420px at 20% -10%, #e8f0fb 0%, transparent 70%),
+      radial-gradient(700px 380px at 100% 0%, #eef5ff 0%, transparent 65%);
+    pointer-events: none;
+  }
+  .fake-app { position: relative; filter: blur(1.6px); opacity: .5; user-select: none; pointer-events: none; }
+  .fake-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px; padding: 0 22px; border-radius: 10px;
+    background: #fff; border: 1px solid #eceef2; margin-bottom: 16px;
+  }
+  .fake-topbar b { font-family: Manrope, sans-serif; font-size: 14px; }
+  .fake-topbar span { color: #9aa2ae; font-size: 11px; }
+  .fake-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+  .fake-card { height: 92px; border-radius: 10px; background: #fff; border: 1px solid #ebedf2; padding: 14px; }
+  .fake-card i { display: block; height: 8px; border-radius: 4px; background: #eef1f6; margin-bottom: 9px; }
+  .fake-card i:nth-child(1) { width: 45%; }
+  .fake-card i:nth-child(2) { width: 70%; height: 13px; background: #e6eaf1; }
+  .fake-card i:nth-child(3) { width: 55%; margin-bottom: 0; }
+  .fake-rows { border-radius: 10px; background: #fff; border: 1px solid #ebedf2; padding: 16px; }
+  .fake-rows i { display: block; height: 11px; border-radius: 4px; background: #eff2f7; margin-bottom: 12px; }
+  .fake-rows i:nth-child(odd) { width: 88%; }
+  .fake-rows i:nth-child(even) { width: 62%; }
+
+  /* ---------- Modal ---------- */
+  .overlay {
+    position: relative; z-index: 5;
+    max-width: 880px; margin: -14px auto 0;
+    border-radius: 14px; background: #fff;
+    border: 1px solid #e6eaf0;
+    box-shadow: 0 28px 70px #10182733, 0 4px 12px #1018270f;
+    animation: rise .28s cubic-bezier(.2, .7, .3, 1);
+    overflow: hidden;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: none; } }
+  .modal-head {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 20px 24px 16px; border-bottom: 1px solid #f0f2f6;
+  }
+  .modal-head h2 {
+    margin: 0; color: #20293a; font-family: Manrope, sans-serif;
+    font-size: 17px; font-weight: 700; letter-spacing: -.4px;
+  }
+  .modal-head p { margin: 5px 0 0; color: #8a93a2; font-size: 11.5px; }
+  .modal-close {
+    margin-left: auto; width: 28px; height: 28px; flex-shrink: 0;
+    display: grid; place-items: center; border: 0; border-radius: 7px;
+    background: transparent; color: #9aa2ae; font-size: 16px; line-height: 1;
+  }
+  .modal-close:hover { background: #f5f6fa; color: #596375; }
+
+  /* ---------- Stepper ---------- */
+  .stepper {
+    display: flex; align-items: flex-start; gap: 0;
+    padding: 18px 24px 4px;
+  }
+  .step {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    position: relative; min-width: 0; border: 0; background: transparent; padding: 0;
+  }
+  .step:not(:last-child)::after {
+    content: ""; position: absolute; top: 13px; left: calc(50% + 17px); right: calc(-50% + 17px);
+    height: 2px; border-radius: 2px; background: #eceff5;
+    transition: background .2s;
+  }
+  .step.done:not(:last-child)::after,
+  .step.active:not(:last-child)::after { background: #cfe0f4; }
+  .step.done:not(:last-child)::after { background: #9fc3e8; }
+  .step-dot {
+    width: 27px; height: 27px; display: grid; place-items: center;
+    border-radius: 50%; border: 1.5px solid #e3e8f0;
+    background: #fff; color: #98a1af;
+    font-size: 10.5px; font-weight: 700;
+    transition: all .18s;
+  }
+  .step.active .step-dot { border-color: var(--blue); background: var(--blue); color: #fff; box-shadow: 0 0 0 4px #1f63b514; }
+  .step.done .step-dot { border-color: #cfe2f5; background: #edf4fc; color: var(--blue); }
+  .step-label {
+    overflow: hidden; max-width: 100%; color: #9aa2ae;
+    font-size: 10px; font-weight: 600; text-align: center;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .step.active .step-label { color: #30394a; }
+  .step.done .step-label { color: #5f7fa4; }
+  .step:disabled { cursor: default; }
+  .step:not(:disabled) .step-label { cursor: pointer; }
+
+  .modal-body { padding: 20px 24px 6px; min-height: 292px; }
+  .panel-title {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    margin-bottom: 14px;
+  }
+  .panel-title h3 { margin: 0; font-family: Manrope, sans-serif; font-size: 13px; font-weight: 700; color: #30394a; }
+  .panel-title span { color: #969eac; font-size: 10px; }
+
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .field-grid.three { grid-template-columns: repeat(3, 1fr); }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { color: #6f7888; font-size: 10px; font-weight: 600; }
+  .field label span { color: #a9b0bc; font-weight: 400; }
+  .field input, .field select, .field textarea {
+    width: 100%; border: 1px solid #e5e9f0; border-radius: 7px;
+    background: #fff; color: var(--ink); font-size: 12px;
+    padding: 9px 10px; transition: border-color .15s, box-shadow .15s;
+  }
+  .field textarea { resize: vertical; min-height: 62px; }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: 0; border-color: #b9d0ea; box-shadow: 0 0 0 3px #1f63b512;
+  }
+  .field .hint { color: #a3aab6; font-size: 9.5px; }
+  .field .err { color: #c0564a; font-size: 9.5px; font-weight: 600; }
+  .field.invalid input, .field.invalid select { border-color: #e5b3ac; background: #fffafa; }
+
+  .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .choice {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 13px; border: 1.5px solid #e5e9f0; border-radius: 10px;
+    background: #fff; text-align: left; transition: all .15s;
+  }
+  .choice:hover { border-color: #cddcf0; background: #fbfdff; }
+  .choice.selected { border-color: var(--blue); background: var(--blue-tint); box-shadow: 0 0 0 3px #1f63b510; }
+  .choice-radio {
+    width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px;
+    border-radius: 50%; border: 1.5px solid #d7dee9; background: #fff;
+  }
+  .choice.selected .choice-radio { border: 4.5px solid var(--blue); }
+  .choice-copy { display: flex; flex-direction: column; gap: 4px; }
+  .choice-copy strong { font-size: 11.5px; color: #30394a; }
+  .choice-copy small { font-size: 10px; color: #8f98a7; line-height: 1.45; }
+
+  .list-box { border: 1px solid #e9edf3; border-radius: 9px; overflow: hidden; }
+  .list-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 11px; border-bottom: 1px solid #f1f3f7; font-size: 11px;
+  }
+  .list-row:last-child { border-bottom: 0; }
+  .list-row .flag {
+    width: 24px; height: 24px; flex-shrink: 0; display: grid; place-items: center;
+    border-radius: 7px; background: #eef3fa; color: #4c78a7; font-size: 9px; font-weight: 700;
+  }
+  .list-row .flag.ok { background: #e9f8f1; color: #238f6d; }
+  .list-row strong { font-weight: 600; color: #3a4352; }
+  .list-row .muted { color: #98a1af; font-size: 10px; }
+  .list-row .right { margin-left: auto; color: #4c78a7; font-size: 10px; font-weight: 600; }
+  .list-row .right.green { color: #1a9a70; }
+
+  .toggle-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 13px; border: 1px solid #e9edf3; border-radius: 9px;
+  }
+  .toggle-row + .toggle-row { margin-top: 8px; }
+  .toggle-copy { display: flex; flex-direction: column; gap: 3px; }
+  .toggle-copy strong { font-size: 11.5px; color: #30394a; }
+  .toggle-copy small { font-size: 10px; color: #98a1af; }
+  .switch {
+    width: 38px; height: 22px; flex-shrink: 0; margin-left: auto;
+    border: 0; border-radius: 20px; background: #dfe5ee; position: relative; transition: background .18s;
+  }
+  .switch i {
+    position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #00000033; transition: transform .18s;
+  }
+  .switch.on { background: var(--blue); }
+  .switch.on i { transform: translateX(16px); }
+
+  .summary { display: grid; gap: 8px; }
+  .summary-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px; background: #fafbfd; border: 1px solid #f0f2f6;
+    font-size: 11px;
+  }
+  .summary-row b { min-width: 128px; color: #6f7888; font-weight: 600; font-size: 10px; }
+  .summary-row span { color: #30394a; }
+  .summary-row .edit {
+    margin-left: auto; border: 0; background: transparent; color: #4c78a7;
+    font-size: 10px; font-weight: 600; padding: 2px 4px; border-radius: 4px;
+  }
+  .summary-row .edit:hover { background: #edf4fc; }
+
+  .lines-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .lines-table th {
+    padding: 0 8px 8px; color: #9ba3af; font-size: 9px; font-weight: 700;
+    letter-spacing: .5px; text-align: left; border-bottom: 1px solid #eef0f4;
+  }
+  .lines-table td { padding: 7px 8px; border-bottom: 1px solid #f2f4f8; }
+  .lines-table tbody tr:last-child td { border-bottom: 0; }
+  .lines-table .num { text-align: right; font-variant-numeric: tabular-nums; color: #3a4352; font-weight: 600; }
+  .lines-table .dr { width: 26px; }
+  .dr-badge { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: #eef3fa; color: #4c78a7; font-size: 9px; font-weight: 700; }
+  .dr-badge.cr { background: #f0efff; color: #7164c6; }
+  .line-input {
+    width: 100%; border: 1px solid transparent; border-radius: 6px;
+    padding: 5px 6px; background: #fbfcfe; color: #3a4352; font-size: 11px;
+  }
+  .line-input:hover { border-color: #e9edf3; }
+  .line-input:focus { outline: 0; border-color: #b9d0ea; background: #fff; }
+
+  .totals {
+    display: flex; align-items: center; justify-content: flex-end; gap: 22px;
+    margin-top: 10px; padding: 10px 8px 0; border-top: 1px solid #eef0f4;
+    font-size: 11px;
+  }
+  .totals div { display: flex; gap: 8px; align-items: baseline; color: #7c8595; font-size: 10px; }
+  .totals b { color: #30394a; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .balance-flag {
+    display: inline-flex; align-items: center; gap: 6px; margin-right: auto;
+    padding: 5px 10px; border-radius: 20px; font-size: 10px; font-weight: 600;
+  }
+  .balance-flag.ok { background: #e9f8f1; color: #1a9a70; }
+  .balance-flag.bad { background: #fdeeea; color: #c0564a; }
+
+  .callout {
+    display: flex; gap: 9px; align-items: flex-start;
+    margin-top: 12px; padding: 10px 12px; border-radius: 9px;
+    background: #fff8ea; border: 1px solid #f6e6c6; color: #8a6d33; font-size: 10.5px; line-height: 1.5;
+  }
+  .callout .ico {
+    width: 16px; height: 16px; flex-shrink: 0; display: grid; place-items: center;
+    border-radius: 50%; background: #f3d998; color: #7d5c1f; font-size: 10px; font-weight: 700;
+  }
+  .callout.blue { background: #f2f8ff; border-color: #dbe9f8; color: #4b6b8d; }
+  .callout.blue .ico { background: #d3e6fa; color: #2c5d94; }
+
+  .badge-ready {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 20px;
+    background: #e9f8f1; color: #1a9a70; font-size: 10px; font-weight: 600;
+  }
+
+  .modal-foot {
+    display: flex; align-items: center; gap: 10px;
+    padding: 15px 24px; border-top: 1px solid #f0f2f6; background: #fdfefe;
+  }
+  .modal-foot .grow { flex: 1; }
+  .progress-text { color: #9aa2ae; font-size: 10px; }
+  .btn {
+    height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 0 14px; border: 1px solid transparent; border-radius: 7px;
+    font-size: 11px; font-weight: 600; white-space: nowrap; transition: all .15s;
+  }
+  .btn-primary { border-color: var(--blue); background: var(--blue); color: #fff; box-shadow: 0 3px 8px #1f63b526; }
+  .btn-primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+  .btn-primary:disabled { background: #b9cde5; border-color: #b9cde5; box-shadow: none; cursor: not-allowed; }
+  .btn-outline { border-color: #e8ebf0; background: #fff; color: #596375; }
+  .btn-outline:hover { border-color: #cfd4e0; background: #fafbfe; }
+  .btn-ghost { border-color: transparent; background: transparent; color: #7c8595; }
+  .btn-ghost:hover { background: #f4f7fb; }
+  .btn-link { border: 0; background: transparent; color: #4c78a7; font-size: 10.5px; font-weight: 600; padding: 4px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 80;
+    display: flex; align-items: center; gap: 9px;
+    padding: 11px 16px; border-radius: 9px;
+    background: #16202f; color: #fff; font-size: 11.5px;
+    box-shadow: 0 14px 30px #10182740;
+    transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    transition: all .25s;
+  }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .toast i { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #20a879; font-size: 10px; font-style: normal; }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .flow-rail { display: flex; gap: 6px; overflow-x: auto; border-right: 0; border-bottom: 1px solid #e8edf3; padding: 12px; }
+    .rail-caption, .rail-note { display: none; }
+    .rail-item { min-width: 210px; margin-bottom: 0; }
+    .stage { padding: 16px 12px 70px; }
+    .field-grid, .field-grid.three, .choice-row { grid-template-columns: 1fr; }
+    .step-label { display: none; }
+    .stepper { padding: 14px 16px 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <strong>Kima Finance</strong>
+  <span class="tag">Protótipo</span>
+  <span class="spacer"></span>
+  <small>Wizards &amp; Steps — clique nos passos ou nos botões</small>
+</div>
+
+<div class="layout">
+  <aside class="flow-rail">
+    <div class="rail-caption">FLUXOS A TESTAR</div>
+    <nav id="rail"></nav>
+    <div class="rail-note">
+      <b>Como ler este protótipo:</b> cada fluxo abre o modal proposto sobre a app. O estado é real (validações, totais e resumos), mas os dados são fictícios e nada é gravado.
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="fake-app" aria-hidden="true">
+      <div class="fake-topbar">
+        <b id="fake-title">Painel</b>
+        <span>Kima Solutions, Lda. · NIF 5000000000</span>
+      </div>
+      <div class="fake-grid">
+        <div class="fake-card"><i></i><i></i><i></i></div>
+        <div class="fake-card"><i></i><i></i><i></i></div>
+        <div class="fake-card"><i></i><i></i><i></i></div>
+        <div class="fake-card"><i></i><i></i><i></i></div>
+      </div>
+      <div class="fake-rows"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+  </main>
+</div>
+
+<div class="toast" id="toast"><i>✓</i><span id="toast-msg"></span></div>
+
+<script>
+/* =========================================================================
+   Protótipo dos 5 fluxos com wizard/steps recomendados para o Kima Finance.
+   Cada fluxo é um objeto { id, title, subtitle, steps[], render, validate }.
+   ========================================================================= */
+
+const money = (v) =>
+  new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0) + " Kz";
+
+const el = (html) => {
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+};
+
+/* ------------------------------ Estado ------------------------------ */
+
+let flows = [];
+let currentFlow = null;
+let stepIndex = 0;
+let touched = false;
+let data = {};
+
+const toast = (msg) => {
+  const t = document.getElementById("toast");
+  document.getElementById("toast-msg").textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2600);
+};
+
+/* --------------------- Componentes partilhados ---------------------- */
+
+const field = (name, label, value, opts = {}) => `
+  <div class="field ${opts.full ? "full" : ""} ${opts.error ? "invalid" : ""}">
+    <label for="f-${name}">${label}${opts.optional ? ' <span>opcional</span>' : ""}</label>
+    ${
+      opts.type === "select"
+        ? `<select id="f-${name}" data-model="${name}">${opts.options
+            .map((o) => `<option ${o === value ? "selected" : ""}>${o}</option>`)
+            .join("")}</select>`
+        : opts.type === "textarea"
+          ? `<textarea id="f-${name}" data-model="${name}" placeholder="${opts.placeholder || ""}">${value || ""}</textarea>`
+          : `<input id="f-${name}" data-model="${name}" value="${value ?? ""}" placeholder="${opts.placeholder || ""}" ${
+              opts.type === "number" ? 'type="number" step="0.01"' : ""
+            } />`
+    }
+    ${opts.hint ? `<span class="hint">${opts.hint}</span>` : ""}
+    ${opts.error ? `<span class="err">${opts.error}</span>` : ""}
+  </div>`;
+
+const stepperHtml = (steps) =>
+  `<div class="stepper">${steps
+    .map((s, i) => {
+      const state = i < stepIndex ? "done" : i === stepIndex ? "active" : "";
+      const reachable = i <= stepIndex;
+      return `<button class="step ${state}" data-step="${i}" ${
+        reachable ? "" : "disabled"
+      } aria-current="${i === stepIndex ? "step" : "false"}">
+        <span class="step-dot">${i < stepIndex ? "✓" : i + 1}</span>
+        <span class="step-label">${s.label}</span>
+      </button>`;
+    })
+    .join("")}</div>`;
+
+/* ------------------------------ Fluxo 1 ----------------------------- */
+
+const onboardingFlow = {
+  id: "onboarding",
+  nav: "Setup inicial",
+  navSub: "Pós-signup, 5 passos",
+  title: "Bem-vindo ao Kima Finance",
+  subtitle: "Vamos preparar a tua empresa em 5 passos rápidos.",
+  steps: [
+    { label: "Empresa" },
+    { label: "Exercício" },
+    { label: "Plano de contas" },
+    { label: "Diários" },
+    { label: "Resumo" },
+  ],
+  init: () => ({
+    company: "Kima Solutions, Lda.",
+    nif: "5000000000",
+    sector: "Serviços",
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    currency: "AOA",
+    plan: "base",
+    diaries: "standard",
+    demo: true,
+  }),
+  validate(step, d) {
+    if (step === 0) {
+      const e = {};
+      if (!d.company.trim()) e.company = "Indica a designação da empresa.";
+      if (!/^\d{10}$/.test(d.nif.trim())) e.nif = "NIF deve ter 10 dígitos.";
+      return e;
+    }
+    if (step === 1) {
+      const e = {};
+      if (!d.startDate) e.startDate = "Data de início obrigatória.";
+      if (!d.endDate) e.endDate = "Data de fim obrigatória.";
+      if (d.startDate && d.endDate && d.endDate <= d.startDate) e.endDate = "O fim deve ser depois do início.";
+      return e;
+    }
+    return {};
+  },
+  render(step, d, errors) {
+    if (step === 0)
+      return `
+        <div class="panel-title"><h3>Identificação da empresa</h3><span>Passo 1 de 5</span></div>
+        <div class="field-grid">
+          ${field("company", "Designação social", d.company, { error: errors.company })}
+          ${field("nif", "NIF", d.nif, { error: errors.nif, hint: "10 dígitos, sem pontos" })}
+          ${field("sector", "Setor de atividade", d.sector, { type: "select", options: ["Serviços", "Comércio", "Indústria", "Construção", "Outro"] })}
+          ${field("currency", "Moeda", d.currency, { type: "select", options: ["AOA", "USD", "EUR"] })}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>Estes dados vão alimentar cabeçalhos de documentos e relatórios. Podes alterar em Configurações → Empresa.</div></div>`;
+
+    if (step === 1)
+      return `
+        <div class="panel-title"><h3>Exercício económico</h3><span>Passo 2 de 5</span></div>
+        <div class="field-grid">
+          ${field("startDate", "Início do exercício", d.startDate, { type: "date", error: errors.startDate })}
+          ${field("endDate", "Fim do exercício", d.endDate, { type: "date", error: errors.endDate })}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>O exercício define o período em que os lançamentos são aceites. Podes criar exercícios seguintes mais tarde.</div></div>`;
+
+    if (step === 2)
+      return `
+        <div class="panel-title"><h3>Plano de contas</h3><span>Passo 3 de 5</span></div>
+        <div class="choice-row">
+          <button class="choice ${d.plan === "base" ? "selected" : ""}" data-set="plan" data-value="base">
+            <span class="choice-radio"></span>
+            <span class="choice-copy"><strong>Plano base (recomendado)</strong><small>Estrutura PGC simplificada, pronta a usar. 128 contas.</small></span>
+          </button>
+          <button class="choice ${d.plan === "custom" ? "selected" : ""}" data-set="plan" data-value="custom">
+            <span class="choice-radio"></span>
+            <span class="choice-copy"><strong>Personalizado</strong><small>Começar vazio e importar o teu próprio plano.</small></span>
+          </button>
+        </div>`;
+
+    if (step === 3)
+      return `
+        <div class="panel-title"><h3>Diários e contas financeiras</h3><span>Passo 4 de 5</span></div>
+        <div class="choice-row">
+          <button class="choice ${d.diaries === "standard" ? "selected" : ""}" data-set="diaries" data-value="standard">
+            <span class="choice-radio"></span>
+            <span class="choice-copy"><strong>Diários padrão</strong><small>Caixa, Bancos, Compras, Vendas, Operações diversas.</small></span>
+          </button>
+          <button class="choice ${d.diaries === "manual" ? "selected" : ""}" data-set="diaries" data-value="manual">
+            <span class="choice-radio"></span>
+            <span class="choice-copy"><strong>Criar manualmente</strong><small>Configurar diários um a um depois do setup.</small></span>
+          </button>
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>As contas financeiras (BFA, BIC, Caixa) são criadas automaticamente com base nos diários escolhidos.</div></div>`;
+
+    return `
+      <div class="panel-title"><h3>Tudo pronto</h3><span>Passo 5 de 5</span></div>
+      <div class="summary">
+        <div class="summary-row"><b>Empresa</b><span>${d.company} · NIF ${d.nif}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Exercício</b><span>${d.startDate} → ${d.endDate}</span><button class="edit" data-goto="1">editar</button></div>
+        <div class="summary-row"><b>Plano de contas</b><span>${d.plan === "base" ? "Plano base (128 contas)" : "Personalizado"}</span><button class="edit" data-goto="2">editar</button></div>
+        <div class="summary-row"><b>Diários</b><span>${d.diaries === "standard" ? "5 diários padrão" : "Criação manual"}</span><button class="edit" data-goto="3">editar</button></div>
+      </div>
+      <div class="toggle-row" style="margin-top:14px">
+        <span class="toggle-copy"><strong>Começar com dados de demonstração</strong><small>10 contactos, 8 duplicados e 8 lançamentos de exemplo. Podes limpar depois.</small></span>
+        <button class="switch ${d.demo ? "on" : ""}" data-toggle="demo" aria-pressed="${d.demo}"><i></i></button>
+      </div>
+      <div class="callout"><span class="ico">!</span><div>Depois de concluir, este wizard não volta a aparecer. Podes repetir o setup em Configurações → Empresa.</div></div>`;
+  },
+  primaryLabel: () => (stepIndex === 4 ? "Concluir setup" : "Continuar"),
+  onFinish: (d) => toast(`Setup concluído para ${d.company}. A abrir o painel…`),
+};
+
+/* ------------------------------ Fluxo 2 ----------------------------- */
+
+const journalFlow = {
+  id: "journal",
+  nav: "Lançamento",
+  navSub: "JournalEntryModal, 4 passos",
+  title: "Novo lançamento",
+  subtitle: "Registo em partidas dobradas — 4 passos guiados.",
+  steps: [
+    { label: "Cabeçalho" },
+    { label: "Linhas" },
+    { label: "Anexos" },
+    { label: "Confirmação" },
+  ],
+  init: () => ({
+    doc: "2026/0041",
+    date: "2026-12-11",
+    diary: "Operações diversas",
+    description: "Renda do escritório — Dezembro 2026",
+    lines: [
+      { account: "62 — Fornecimentos e serviços", dr: 450000, cr: 0 },
+      { account: "45 — IVA dedutível", dr: 63000, cr: 0 },
+      { account: "12 — Depósitos à ordem", dr: 0, cr: 513000 },
+    ],
+    attachment: "",
+    note: "",
+  }),
+  validate(step, d) {
+    if (step === 0) {
+      const e = {};
+      if (!d.date) e.date = "Data de lançamento obrigatória.";
+      if (!d.description.trim()) e.description = "Descreve a operação.";
+      return e;
+    }
+    if (step === 1) {
+      const totalDr = d.lines.reduce((s, l) => s + Number(l.dr || 0), 0);
+      const totalCr = d.lines.reduce((s, l) => s + Number(l.cr || 0), 0);
+      if (totalDr <= 0) return { lines: "Adiciona pelo menos uma linha com débito." };
+      if (Math.abs(totalDr - totalCr) > 0.005) return { lines: "O lançamento não está equilibrado." };
+      return {};
+    }
+    return {};
+  },
+  render(step, d, errors) {
+    const totalDr = d.lines.reduce((s, l) => s + Number(l.dr || 0), 0);
+    const totalCr = d.lines.reduce((s, l) => s + Number(l.cr || 0), 0);
+    const balanced = Math.abs(totalDr - totalCr) < 0.005 && totalDr > 0;
+
+    if (step === 0)
+      return `
+        <div class="panel-title"><h3>Cabeçalho do lançamento</h3><span>Passo 1 de 4</span></div>
+        <div class="field-grid">
+          ${field("doc", "Nº do documento", d.doc, { hint: "Gerado automaticamente e editável" })}
+          ${field("date", "Data de lançamento", d.date, { type: "date", error: errors.date })}
+          ${field("diary", "Diário", d.diary, { type: "select", options: ["Operações diversas", "Compras", "Vendas", "Caixa", "Bancos"] })}
+          ${field("description", "Descrição", d.description, { error: errors.description })}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>O documento só é numerado ao gravar. Se saíres agora, podes guardar como rascunho no rodapé.</div></div>`;
+
+    if (step === 1)
+      return `
+        <div class="panel-title"><h3>Linhas do lançamento</h3><span>Débito = Crédito</span></div>
+        <table class="lines-table">
+          <thead><tr><th></th><th>Conta</th><th style="text-align:right">Débito</th><th style="text-align:right">Crédito</th></tr></thead>
+          <tbody>
+            ${d.lines
+              .map(
+                (l, i) => `<tr>
+                  <td><span class="dr-badge ${Number(l.cr) > 0 ? "cr" : ""}">${Number(l.cr) > 0 ? "C" : "D"}</span></td>
+                  <td><input class="line-input" data-line="${i}" data-key="account" value="${l.account}" /></td>
+                  <td><input class="line-input num" data-line="${i}" data-key="dr" value="${l.dr ? l.dr : ""}" inputmode="decimal" style="text-align:right" /></td>
+                  <td><input class="line-input num" data-line="${i}" data-key="cr" value="${l.cr ? l.cr : ""}" inputmode="decimal" style="text-align:right" /></td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+        <div class="totals">
+          <span class="balance-flag ${balanced ? "ok" : "bad"}">${balanced ? "✓ Equilibrado" : "✕ Desequilibrado"}</span>
+          <div>Débito <b>${money(totalDr)}</b></div>
+          <div>Crédito <b>${money(totalCr)}</b></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn btn-outline btn-small" data-add-line style="height:32px">+ Adicionar linha</button>
+          <button class="btn btn-ghost btn-small" data-fill style="height:32px">Sugerir linhas da renda</button>
+        </div>
+        ${errors.lines ? `<div class="callout"><span class="ico">!</span><div>${errors.lines}</div></div>` : ""}`;
+
+    if (step === 2)
+      return `
+        <div class="panel-title"><h3>Anexos e notas</h3><span>Passo 3 de 4</span></div>
+        <div class="field-grid">
+          ${field("attachment", "Documento de suporte", d.attachment, { placeholder: "ex.: fatura-renda-dez-2026.pdf", hint: "PDF, JPG ou PNG até 10 MB" })}
+          ${field("note", "Nota interna", d.note, { type: "textarea", full: true, placeholder: "Visível apenas para a equipa contabilística." })}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>Anexar a fatura permite reconciliar este lançamento com a conta corrente do fornecedor.</div></div>`;
+
+    return `
+      <div class="panel-title"><h3>Confirmar lançamento</h3><span>Passo 4 de 4</span></div>
+      <div class="summary">
+        <div class="summary-row"><b>Documento</b><span>${d.doc} · ${d.date}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Diário</b><span>${d.diary}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Descrição</b><span>${d.description}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Valor</b><span>${money(totalDr)} · ${d.lines.length} linhas ${balanced ? "equilibradas" : "desequilibradas"}</span><button class="edit" data-goto="1">editar</button></div>
+        <div class="summary-row"><b>Anexo</b><span>${d.attachment || "sem anexo"}</span><button class="edit" data-goto="2">editar</button></div>
+      </div>
+      <div style="margin-top:12px"><span class="badge-ready">✓ Vai ficar gravado como definitivo</span></div>`;
+  },
+  primaryLabel: () => (stepIndex === 3 ? "Gravar lançamento" : "Continuar"),
+  onFinish: (d) => toast(`Lançamento ${d.doc} gravado.`),
+};
+
+/* ------------------------------ Fluxo 3 ----------------------------- */
+
+const contactFlow = {
+  id: "contact",
+  nav: "Contacto",
+  navSub: "ContactModal, 4 passos",
+  title: "Novo contacto",
+  subtitle: "Ficha de cliente/fornecedor em 4 passos.",
+  steps: [
+    { label: "Identificação" },
+    { label: "Fiscal" },
+    { label: "Comercial" },
+    { label: "Resumo" },
+  ],
+  init: () => ({
+    type: "Fornecedor",
+    name: "Papelaria Central, Lda.",
+    nif: "5410000123",
+    originalNif: "5410000123",
+    email: "geral@papelariacentral.ao",
+    phone: "+244 923 000 000",
+    address: "Rua da Missão, 14 — Luanda",
+    term: "30 dias",
+    limit: 2500000,
+    confirmNif: false,
+  }),
+  validate(step, d) {
+    if (step === 0) {
+      const e = {};
+      if (!d.name.trim()) e.name = "Nome obrigatório.";
+      return e;
+    }
+    if (step === 1) {
+      const e = {};
+      if (!/^\d{10}$/.test(d.nif.trim())) e.nif = "NIF deve ter 10 dígitos.";
+      const dup = d.nif === "5000000000" || d.nif === "5410000000";
+      if (dup && d.confirmNif !== true)
+        e.nif = "Este NIF já existe noutro contacto.";
+      return e;
+    }
+    return {};
+  },
+  render(step, d, errors) {
+    const dupWarning = step === 1 && errors.nif;
+
+    if (step === 0)
+      return `
+        <div class="panel-title"><h3>Identificação</h3><span>Passo 1 de 4</span></div>
+        <div class="field-grid">
+          ${field("name", "Nome / designação", d.name, { error: errors.name, full: true })}
+          ${field("type", "Tipo", d.type, { type: "select", options: ["Cliente", "Fornecedor", "Ambos", "Outro"] })}
+          ${field("phone", "Telefone", d.phone, { optional: true })}
+          ${field("email", "Email", d.email, { optional: true, full: true })}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>O tipo define os filtros usados nas contas correntes e no módulo financeiro.</div></div>`;
+
+    if (step === 1)
+      return `
+        <div class="panel-title"><h3>Dados fiscais</h3><span>Passo 2 de 4</span></div>
+        <div class="field-grid">
+          ${field("nif", "NIF", d.nif, { error: errors.nif, hint: "Usado na validação de duplicados" })}
+          ${field("address", "Endereço fiscal", d.address, { full: true })}
+        </div>
+        ${
+          dupWarning
+            ? `<div class="callout"><span class="ico">!</span><div>Este NIF está associado a outro contacto. Confirmas que é intencional?<br /><button class="btn-link" data-confirm-nif>Sim, usar este NIF na mesma</button></div></div>`
+            : d.confirmNif
+              ? `<div class="callout blue"><span class="ico">i</span><div>NIF confirmado como intencional. Ficará registado no histórico do contacto.</div></div>`
+              : ""
+        }`;
+
+    if (step === 2)
+      return `
+        <div class="panel-title"><h3>Condições comerciais</h3><span>Passo 3 de 4 · opcional</span></div>
+        <div class="field-grid">
+          ${field("term", "Prazo de pagamento", d.term, { type: "select", options: ["Pronto pagamento", "15 dias", "30 dias", "60 dias", "90 dias"] })}
+          ${field("limit", "Limite de crédito (Kz)", d.limit, { type: "number", optional: true })}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>Podes saltar este passo — as condições são herdadas das preferências da empresa.</div></div>`;
+
+    return `
+      <div class="panel-title"><h3>Confirmar contacto</h3><span>Passo 4 de 4</span></div>
+      <div class="summary">
+        <div class="summary-row"><b>Nome</b><span>${d.name}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Tipo</b><span>${d.type}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>NIF</b><span>${d.nif}${d.confirmNif ? " · confirmado" : ""}</span><button class="edit" data-goto="1">editar</button></div>
+        <div class="summary-row"><b>Contactos</b><span>${d.email || "—"} · ${d.phone || "—"}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Condições</b><span>${d.term} · limite ${money(d.limit)}</span><button class="edit" data-goto="2">editar</button></div>
+      </div>
+      <div class="callout"><span class="ico">!</span><div>Ao gravar, o contacto fica disponível em Lançamentos, Financeiro e Relatórios.</div></div>`;
+  },
+  primaryLabel: () => (stepIndex === 3 ? "Criar contacto" : "Continuar"),
+  onFinish: (d) => toast(`Contacto "${d.name}" criado.`),
+};
+
+/* ------------------------------ Fluxo 4 ----------------------------- */
+
+const dueFlow = {
+  id: "due",
+  nav: "Conta a pagar",
+  navSub: "FinanceDueModal, 3 passos",
+  title: "Nova conta a pagar",
+  subtitle: "Obrigação com fornecedor em 3 passos.",
+  steps: [{ label: "Tipo e valor" }, { label: "Datas" }, { label: "Resumo" }],
+  init: () => ({
+    kind: "Pagar",
+    contact: "Papelaria Central, Lda.",
+    description: "Material de escritório — Novembro",
+    amount: 320000,
+    issueDate: "2026-12-01",
+    dueDate: "2026-12-31",
+  }),
+  validate(step, d) {
+    if (step === 0) {
+      const e = {};
+      if (!(Number(d.amount) > 0)) e.amount = "O valor deve ser maior que zero.";
+      if (!d.description.trim()) e.description = "Descreve a obrigação.";
+      return e;
+    }
+    if (step === 1) {
+      const e = {};
+      if (!d.issueDate) e.issueDate = "Data de emissão obrigatória.";
+      if (!d.dueDate) e.dueDate = "Data de vencimento obrigatória.";
+      if (d.issueDate && d.dueDate && d.dueDate < d.issueDate)
+        e.dueDate = "O vencimento não pode ser anterior à emissão.";
+      return e;
+    }
+    return {};
+  },
+  render(step, d, errors) {
+    if (step === 0)
+      return `
+        <div class="panel-title"><h3>Tipo e valor</h3><span>Passo 1 de 3</span></div>
+        <div class="choice-row" style="margin-bottom:14px">
+          <button class="choice ${d.kind === "Pagar" ? "selected" : ""}" data-set="kind" data-value="Pagar">
+            <span class="choice-radio"></span>
+            <span class="choice-copy"><strong>Conta a pagar</strong><small>Referência REC-A seguirá o padrão PAG-AAAA-NNNN.</small></span>
+          </button>
+          <button class="choice ${d.kind === "Receber" ? "selected" : ""}" data-set="kind" data-value="Receber">
+            <span class="choice-radio"></span>
+            <span class="choice-copy"><strong>Conta a receber</strong><small>Referência gerada como REC-AAAA-NNNN.</small></span>
+          </button>
+        </div>
+        <div class="field-grid">
+          ${field("contact", "Entidade", d.contact, { type: "select", options: ["Papelaria Central, Lda.", "BFA — Banco de Fomento Angolano", "Kima Solutions, Lda."] })}
+          ${field("amount", "Valor (Kz)", d.amount, { type: "number", error: errors.amount })}
+          ${field("description", "Descrição", d.description, { full: true, error: errors.description })}
+        </div>`;
+
+    if (step === 1)
+      return `
+        <div class="panel-title"><h3>Datas</h3><span>Passo 2 de 3</span></div>
+        <div class="field-grid">
+          ${field("issueDate", "Data de emissão", d.issueDate, { type: "date", error: errors.issueDate })}
+          ${field("dueDate", "Data de vencimento", d.dueDate, { type: "date", error: errors.dueDate })}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>O sistema alerta em Painel e Financeiro quando o vencimento estiver a menos de 7 dias.</div></div>`;
+
+    return `
+      <div class="panel-title"><h3>Confirmar obrigação</h3><span>Passo 3 de 3</span></div>
+      <div class="summary">
+        <div class="summary-row"><b>Tipo</b><span>Conta a ${d.kind === "Pagar" ? "pagar" : "receber"} (${d.kind === "Pagar" ? "PAG" : "REC"}-2026-00NN)</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Entidade</b><span>${d.contact}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Descrição</b><span>${d.description}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Valor</b><span>${money(d.amount)}</span><button class="edit" data-goto="0">editar</button></div>
+        <div class="summary-row"><b>Datas</b><span>emitido ${d.issueDate} · vence ${d.dueDate}</span><button class="edit" data-goto="1">editar</button></div>
+      </div>`;
+  },
+  primaryLabel: () => (stepIndex === 2 ? "Criar conta a pagar" : "Continuar"),
+  onFinish: (d) => toast(`Obrigação de ${money(d.amount)} criada.`),
+};
+
+/* ------------------------------ Fluxo 5 ----------------------------- */
+
+const settingsFlow = {
+  id: "settings",
+  nav: "Configuração guiada",
+  navSub: "SettingsPage, 4 passos",
+  title: "Verificação da configuração",
+  subtitle: "Guia os 4 pontos essenciais antes de começar a lançar.",
+  steps: [
+    { label: "Empresa" },
+    { label: "Diários" },
+    { label: "Contas" },
+    { label: "Equipa" },
+  ],
+  init: () => ({ team: false, journals: true, accounts: true }),
+  validate() {
+    return {};
+  },
+  render(step, d) {
+    if (step === 0)
+      return `
+        <div class="panel-title"><h3>Empresa</h3><span>Passo 1 de 4</span></div>
+        <div class="summary">
+          <div class="summary-row"><b>Designação</b><span>Kima Solutions, Lda.</span><span class="badge-ready" style="margin-left:auto">✓ completo</span></div>
+          <div class="summary-row"><b>NIF</b><span>5000000000</span><span class="badge-ready" style="margin-left:auto">✓ completo</span></div>
+          <div class="summary-row"><b>Exercício ativo</b><span>2026-01-01 → 2026-12-31</span><span class="badge-ready" style="margin-left:auto">✓ completo</span></div>
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>Nada a fazer aqui — segue para os diários.</div></div>`;
+
+    if (step === 1)
+      return `
+        <div class="panel-title"><h3>Diários contabilísticos</h3><span>Passo 2 de 4</span></div>
+        <div class="list-box">
+          ${[
+            ["Caixa", "Caixa", true],
+            ["Bancos", "Bancos", true],
+            ["Compras", "Compras", true],
+            ["Vendas", "Vendas", true],
+            ["Operações diversas", "OD", false],
+          ]
+            .map(
+              ([name, code, ok]) => `<div class="list-row">
+                <span class="flag ${ok ? "ok" : ""}">${ok ? "✓" : code}</span>
+                <strong>${name}</strong>
+                <span class="muted">prefixo ${code}</span>
+                <span class="right ${ok ? "green" : ""}">${ok ? "configurado" : "por rever"}</span>
+              </div>`
+            )
+            .join("")}
+        </div>
+        <div class="callout"><span class="ico">!</span><div>1 diário precisa de numeração. Podes resolver em Configurações → Diários sem sair desta verificação.</div></div>`;
+
+    if (step === 2)
+      return `
+        <div class="panel-title"><h3>Contas financeiras</h3><span>Passo 3 de 4</span></div>
+        <div class="list-box">
+          ${[
+            ["BFA — 0001", "12.1 — Depósitos à ordem", true],
+            ["BIC — 0002", "12.2 — Depósitos à ordem", true],
+            ["Caixa — 0000", "11 — Caixa", true],
+          ]
+            .map(
+              ([name, acc]) => `<div class="list-row">
+                <span class="flag ok">✓</span><strong>${name}</strong><span class="muted">${acc}</span>
+                <span class="right green">ligada</span>
+              </div>`
+            )
+            .join("")}
+        </div>
+        <div class="callout blue"><span class="ico">i</span><div>Estas são as contas usadas nos modais de transferência, liquidação e movimento directo.</div></div>`;
+
+    return `
+      <div class="panel-title"><h3>Equipa e acessos</h3><span>Passo 4 de 4</span></div>
+      <div class="toggle-row">
+        <span class="toggle-copy"><strong>Convidar contabilista</strong><small>Envia um convite com acesso de leitura e escrita aos lançamentos.</small></span>
+        <button class="switch ${d.team ? "on" : ""}" data-toggle="team" aria-pressed="${d.team}"><i></i></button>
+      </div>
+      ${d.team ? `
+        <div class="field-grid" style="margin-top:12px">
+          ${field("invite", "Email do contabilista", "", { full: true, placeholder: "nome@escritorio.ao" })}
+        </div>` : ""}
+      <div class="callout"><span class="ico">!</span><div>Podes fechar esta verificação a qualquer momento — os pontos em falta ficam visíveis no painel.</div></div>`;
+  },
+  primaryLabel: () => (stepIndex === 3 ? "Terminar verificação" : "Continuar"),
+  onFinish: () => toast("Verificação concluída. Tudo pronto para lançar."),
+};
+
+flows = [onboardingFlow, journalFlow, contactFlow, dueFlow, settingsFlow];
+
+/* ------------------------------ Render ------------------------------ */
+
+const overlay = document.getElementById("overlay");
+const rail = document.getElementById("rail");
+
+function renderRail() {
+  rail.innerHTML = "";
+  flows.forEach((f, i) => {
+    const btn = el(`<button class="rail-item">
+      <span class="rail-num">${i + 1}</span>
+      <span class="rail-copy"><strong>${f.nav}</strong><small>${f.navSub}</small></span>
+    </button>`);
+    btn.classList.toggle("active", f === currentFlow);
+    btn.onclick = () => openFlow(f);
+    rail.appendChild(btn);
+  });
+}
+
+function openFlow(flow) {
+  currentFlow = flow;
+  stepIndex = 0;
+  touched = false;
+  data = flow.init();
+  document.getElementById("fake-title").textContent = flow.nav;
+  renderRail();
+  render();
+}
+
+function render() {
+  const flow = currentFlow;
+  const errors = touched ? flow.validate(stepIndex, data) : {};
+  const isLast = stepIndex === flow.steps.length - 1;
+  const blocked = Object.keys(errors).length > 0;
+
+  overlay.innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2>${flow.title}</h2>
+        <p>${flow.subtitle}</p>
+      </div>
+      <button class="modal-close" id="close" aria-label="Fechar">✕</button>
+    </div>
+    ${stepperHtml(flow.steps)}
+    <div class="modal-body">
+      ${flow.render(stepIndex, data, errors)}
+      <div id="extra"></div>
+    </div>
+    <div class="modal-foot">
+      <span class="progress-text">Passo ${stepIndex + 1} de ${flow.steps.length}</span>
+      <span class="grow"></span>
+      ${stepIndex > 0 ? `<button class="btn btn-outline" id="back">Voltar</button>` : `<button class="btn btn-ghost" id="draft">Guardar rascunho</button>`}
+      <button class="btn btn-primary" id="next">${flow.primaryLabel()}</button>
+    </div>`;
+
+  /* Navegação por passos já visitados */
+  overlay.querySelectorAll("[data-step]").forEach((b) => {
+    b.onclick = () => {
+      const target = Number(b.dataset.step);
+      if (target < stepIndex) {
+        stepIndex = target;
+        touched = false;
+        render();
+      }
+    };
+  });
+
+  /* Atalhos "editar" do resumo */
+  overlay.querySelectorAll("[data-goto]").forEach((b) => {
+    b.onclick = () => {
+      stepIndex = Number(b.dataset.goto);
+      touched = false;
+      render();
+    };
+  });
+
+  /* Campos com modelo */
+  overlay.querySelectorAll("[data-model]").forEach((input) => {
+    const key = input.dataset.model;
+    const ev = input.tagName === "SELECT" ? "change" : "input";
+    input.addEventListener(ev, () => {
+      data[key] = input.value;
+    });
+  });
+
+  /* Escolhas (cartões) */
+  overlay.querySelectorAll("[data-set]").forEach((b) => {
+    b.onclick = () => {
+      data[b.dataset.set] = b.dataset.value;
+      render();
+    };
+  });
+
+  /* Toggles */
+  overlay.querySelectorAll("[data-toggle]").forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.toggle;
+      data[k] = !data[k];
+      render();
+    };
+  });
+
+  /* Linhas do lançamento */
+  overlay.querySelectorAll("[data-line]").forEach((input) => {
+    input.addEventListener("input", () => {
+      const i = Number(input.dataset.line);
+      const k = input.dataset.key;
+      data.lines[i][k] = k === "account" ? input.value : Number(input.value.replace(/[^\d.]/g, "")) || 0;
+      if (k !== "account") {
+        const other = k === "dr" ? "cr" : "dr";
+        if (Number(input.value) > 0) {
+          data.lines[i][other] = 0;
+          const sibling = overlay.querySelector(`[data-line="${i}"][data-key="${other}"]`);
+          if (sibling) sibling.value = "";
+        }
+      }
+      // Atualiza totais sem destruir o foco
+      const totalDr = data.lines.reduce((s, l) => s + Number(l.dr || 0), 0);
+      const totalCr = data.lines.reduce((s, l) => s + Number(l.cr || 0), 0);
+      const balanced = Math.abs(totalDr - totalCr) < 0.005 && totalDr > 0;
+      const flag = overlay.querySelector(".balance-flag");
+      if (flag) {
+        flag.className = "balance-flag " + (balanced ? "ok" : "bad");
+        flag.textContent = balanced ? "✓ Equilibrado" : "✕ Desequilibrado";
+      }
+      const nums = overlay.querySelectorAll(".totals b");
+      if (nums[0]) nums[0].textContent = money(totalDr);
+      if (nums[1]) nums[1].textContent = money(totalCr);
+    });
+  });
+
+  const addLine = overlay.querySelector("[data-add-line]");
+  if (addLine)
+    addLine.onclick = () => {
+      data.lines.push({ account: "", dr: 0, cr: 0 });
+      render();
+    };
+
+  const fill = overlay.querySelector("[data-fill]");
+  if (fill)
+    fill.onclick = () => {
+      data.lines = [
+        { account: "62 — Fornecimentos e serviços", dr: 450000, cr: 0 },
+        { account: "45 — IVA dedutível", dr: 63000, cr: 0 },
+        { account: "12 — Depósitos à ordem", dr: 0, cr: 513000 },
+      ];
+      render();
+    };
+
+  const confirmNif = overlay.querySelector("[data-confirm-nif]");
+  if (confirmNif)
+    confirmNif.onclick = () => {
+      data.confirmNif = true;
+      refreshErrors();
+    };
+
+  /* Rodapé */
+  document.getElementById("close").onclick = () => toast("Fechar o modal (demonstração).");
+  const back = document.getElementById("back");
+  if (back)
+    back.onclick = () => {
+      stepIndex = Math.max(0, stepIndex - 1);
+      touched = false;
+      render();
+    };
+  const draft = document.getElementById("draft");
+  if (draft) draft.onclick = () => toast("Rascunho guardado (demonstração).");
+
+  const next = document.getElementById("next");
+  next.onclick = () => {
+    touched = true;
+    const errs = flow.validate(stepIndex, data);
+    if (Object.keys(errs).length) {
+      render();
+      return;
+    }
+    if (isLast) {
+      flow.onFinish(data);
+    } else {
+      stepIndex++;
+      touched = false;
+      render();
+    }
+  };
+}
+
+function refreshErrors() {
+  // Re-renderiza preservando o step; usado por acções que mudam validação.
+  render();
+}
+
+openFlow(flows[0]);
+</script>
+</body>
+</html>
