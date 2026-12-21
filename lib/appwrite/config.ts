@@ -11,6 +11,8 @@ export const appwriteConfig = {
     financeMovements: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_FINANCE_MOVEMENTS ?? "finance_movements",
     journalEntries: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_JOURNAL_ENTRIES ?? "journal_entries",
     ledgerAccounts: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_LEDGER_ACCOUNTS ?? "ledger_accounts",
+    accountantInvites: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_ACCOUNTANT_INVITES ?? "accountant_invites",
+    collaborators: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_COLLABORATORS ?? "company_collaborators",
   },
   buckets: {
     attachments: process.env.NEXT_PUBLIC_APPWRITE_BUCKET_ATTACHMENTS ?? "attachments",

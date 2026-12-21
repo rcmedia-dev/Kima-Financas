@@ -80,7 +80,7 @@ function AuthIllustration() {
           <linearGradient id="authIllLine" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="#8ef0ff" />
             <stop offset=".55" stopColor="#8ad2ff" />
-            <stop offset="1" stopColor="#b9a6ff" />
+            <stop offset="1" stopColor="#7bbde8" />
           </linearGradient>
           <linearGradient id="authIllArea" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#8ef0ff" stopOpacity=".34" />
@@ -88,7 +88,7 @@ function AuthIllustration() {
           </linearGradient>
           <linearGradient id="authIllBar" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#aaeaff" stopOpacity=".95" />
-            <stop offset="1" stopColor="#7d9dff" stopOpacity=".45" />
+            <stop offset="1" stopColor="#49769f" stopOpacity=".45" />
           </linearGradient>
         </defs>
 
@@ -236,7 +236,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
           </div>
           <AuthIllustration />
         </div>
-        <div className="auth-brand-footer">Kima Finance <span>·</span> Trust Blue</div>
+        <div className="auth-brand-footer">Kima Finance <span>·</span> Gestão financeira</div>
       </section>
 
       <section className="auth-content">

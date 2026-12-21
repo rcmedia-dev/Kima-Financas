@@ -1,9 +1,31 @@
 "use client";
 
-import { Fragment, createContext, startTransition, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getCurrentSession, signOutCurrentSession, type AppSession } from "@/lib/appwrite/auth";
-import { ensureCompanyTeam, inviteCompanyAccountant, listCompanyTeamMembers, removeCompanyMember, type TeamMember } from "@/lib/appwrite/teams";
+import { createPortal } from "react-dom";
+import {
+  APP_PAGE_ROUTES,
+  getAccountingViewFromSegments,
+  getAppPageFromSegments,
+  getAppPageRoute,
+  getConfigurationIdFromSegments,
+  getContactIdentifierFromSegments,
+  getContactProfileRoute,
+  getContactTabFromSegments,
+  getFinanceViewFromSegments,
+  getReportIdFromSegments,
+  ACCOUNTING_VIEW_ROUTES,
+  FINANCE_VIEW_ROUTES,
+  type ConfigurationRouteId,
+  type AccountingView,
+  type AppPage,
+  type ContactProfileTab,
+  type FinanceView,
+  type ReportRouteId,
+} from "@/lib/app-routes";
+import { getAppwriteJwt, getCachedSession, getCurrentSession, signOutCurrentSession, type AppSession } from "@/lib/appwrite/auth";
+import { ensureCompanyTeam, listCompanyTeamMembers, removeCompanyMember, type TeamMember } from "@/lib/appwrite/teams";
 import { deleteAttachment, getAttachmentViewUrl, uploadAttachment } from "@/lib/appwrite/storage";
 import {
   commitFinanceBatch,
@@ -185,7 +207,7 @@ type DemoAccountant = {
 type DemoAccountantDraft = Pick<DemoAccountant, "name" | "email">;
 
 type ConfigurationOption = {
-  id: string;
+  id: ConfigurationRouteId;
   group: "Empresa" | "Contabilidade" | "Financeiro" | "Acessos" | "Preferências";
   title: string;
   description: string;
@@ -406,6 +428,16 @@ const initialSettings: AppSettings = {
   },
 };
 
+function useEscapeKey(onClose: () => void) {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+}
+
 function getHighestSequence(items: { id: string }[], prefix: string) {
   return items.reduce((highest, item) => {
     const markerIndex = item.id.indexOf(prefix);
@@ -550,7 +582,7 @@ const initialFinanceMovements: FinanceMovement[] = [
   { id: "finance-movement-4", accountId: "finance-cash", date: "2026-12-01", description: "Saldo inicial de caixa", type: "Saldo inicial", direction: "Entrada", amount: 300000, category: "Saldo inicial", reference: "GERAL/2026/0001", journalEntryId: "entry-1", reconciled: true },
 ];
 
-const navItems: { label: string; icon: IconName }[] = [
+const navItems: { label: AppPage; icon: IconName }[] = [
   { label: "Dashboard", icon: "grid" },
   { label: "Contabilidade", icon: "book" },
   { label: "Financeiro", icon: "wallet" },
@@ -683,7 +715,7 @@ function getUserInitials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toLocaleUpperCase("pt-AO") || "U";
 }
 
-function Sidebar({ active, companyName, user, onNavigate, onLogout }: { active: string; companyName: string; user: AppSession; onNavigate: (page: string) => void; onLogout: () => void }) {
+function Sidebar({ active, companyName, user, onLogout }: { active: string; companyName: string; user: AppSession; onLogout: () => void }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -711,38 +743,38 @@ function Sidebar({ active, companyName, user, onNavigate, onLogout }: { active: 
         <div className="nav-caption">MENU PRINCIPAL</div>
         <nav className="main-nav" aria-label="Navegação principal">
           {navItems.map((item) => (
-            <button
+            <Link
               key={item.label}
               className={`nav-item ${active === item.label ? "active" : ""}`}
-              onClick={() => onNavigate(item.label)}
+              href={APP_PAGE_ROUTES[item.label]}
               title={item.label}
               aria-label={item.label}
               aria-current={active === item.label ? "page" : undefined}
             >
               <Icon name={item.icon} size={19} /><span>{item.label}</span>
-            </button>
+            </Link>
           ))}
         </nav>
         <div className="nav-caption management-caption">GESTÃO</div>
         <nav className="main-nav management-nav" aria-label="Gestão">
-          <button
+          <Link
             className={`nav-item ${active === "Clientes e fornecedores" ? "active" : ""}`}
-            onClick={() => onNavigate("Clientes e fornecedores")}
+            href={APP_PAGE_ROUTES["Clientes e fornecedores"]}
             title="Clientes e fornecedores"
             aria-label="Clientes e fornecedores"
             aria-current={active === "Clientes e fornecedores" ? "page" : undefined}
           >
             <Icon name="users" size={19} /><span>Clientes e fornecedores</span>
-          </button>
-          <button
+          </Link>
+          <Link
             className={`nav-item ${active === "Configurações" ? "active" : ""}`}
-            onClick={() => onNavigate("Configurações")}
+            href={APP_PAGE_ROUTES.Configurações}
             title="Configurações"
             aria-label="Configurações"
             aria-current={active === "Configurações" ? "page" : undefined}
           >
             <Icon name="settings" size={19} /><span>Configurações</span>
-          </button>
+          </Link>
         </nav>
       </div>
       <div className="sidebar-bottom">
@@ -904,7 +936,21 @@ function Header({ page, companyName, query, user, journalEntries, movements, due
               placeholder="Pesquisar..."
               aria-label="Pesquisar em toda a aplicação"
             />
-            <kbd>⌘ K</kbd>
+            {query.trim() ? (
+              <button
+                type="button"
+                className="search-clear-btn"
+                aria-label="Limpar pesquisa"
+                onClick={() => {
+                  onQuery("");
+                  searchInputRef.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            ) : (
+              <kbd>⌘ K</kbd>
+            )}
           </label>
           {searchOpen && term.length > 0 && (
             <div className="header-search-panel" role="dialog" aria-label={`Resultados da pesquisa para ${query.trim()}`}>
@@ -1143,9 +1189,9 @@ function PeriodSelect({ value, options, onChange, ariaLabel, variant = "field" }
   );
 }
 
-type SearchableOption = string | { value: string; label: string; description?: string; keywords?: string };
+type SearchableOption = string | { value: string; label: string; description?: string; keywords?: string; disabled?: boolean };
 
-function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "Selecione...", className = "", disabled = false }: {
+function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "Selecione...", className = "", disabled = false, portalMenu = false }: {
   value: string;
   options: SearchableOption[];
   onChange: (value: string) => void;
@@ -1153,13 +1199,16 @@ function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  portalMenu?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0, maxHeight: 240 });
 
   const normalized = options.map((option) => typeof option === "string" ? { value: option, label: option } : option);
   const selected = normalized.find((option) => option.value === value) ?? null;
@@ -1171,11 +1220,36 @@ function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "
   useEffect(() => {
     if (!open) return;
     const handlePointer = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!containerRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", handlePointer);
     return () => document.removeEventListener("mousedown", handlePointer);
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !portalMenu) return;
+    const updateMenuPosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      const opensAbove = spaceBelow < 260 && spaceAbove > spaceBelow;
+      const availableSpace = opensAbove ? spaceAbove : spaceBelow;
+      const maxHeight = Math.max(80, Math.min(280, availableSpace - 8));
+      const top = opensAbove
+        ? Math.max(8, rect.top - maxHeight - 5)
+        : Math.min(window.innerHeight - maxHeight - 8, rect.bottom + 5);
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8));
+      setMenuPosition({ top, left, width: rect.width, maxHeight });
+    };
+    updateMenuPosition();
+    window.addEventListener("resize", updateMenuPosition);
+    document.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateMenuPosition);
+      document.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [open, portalMenu]);
 
   useEffect(() => {
     if (!open) return;
@@ -1184,12 +1258,14 @@ function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "
 
   const openMenu = () => {
     setSearch("");
-    setActiveIndex(Math.max(normalized.findIndex((option) => option.value === value), 0));
+    const selectedIndex = normalized.findIndex((option) => option.value === value);
+    const firstEnabledIndex = normalized.findIndex((option) => !option.disabled);
+    setActiveIndex(selectedIndex >= 0 && !normalized[selectedIndex].disabled ? selectedIndex : Math.max(firstEnabledIndex, 0));
     setOpen(true);
   };
 
-  const choose = (option: { value: string; label: string } | undefined) => {
-    if (!option) return;
+  const choose = (option: { value: string; label: string; disabled?: boolean } | undefined) => {
+    if (!option || option.disabled) return;
     onChange(option.value);
     setOpen(false);
     setSearch("");
@@ -1208,12 +1284,19 @@ function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "
       event.preventDefault();
       if (!filtered.length) return;
       const delta = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((current) => (current + delta + filtered.length) % filtered.length);
+      setActiveIndex((current) => {
+        let next = (current + delta + filtered.length) % filtered.length;
+        for (let attempts = 0; attempts < filtered.length && filtered[next].disabled; attempts += 1) {
+          next = (next + delta + filtered.length) % filtered.length;
+        }
+        return next;
+      });
     } else if (event.key === "Enter") {
       event.preventDefault();
       choose(filtered[activeIndex]);
     } else if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
       setSearch("");
       triggerRef.current?.focus();
@@ -1221,6 +1304,59 @@ function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "
       setOpen(false);
     }
   };
+
+  const menu = open ? (
+    <div
+      ref={menuRef}
+      className={`category-select-menu searchable-menu${portalMenu ? " searchable-menu-portal" : ""}`}
+      role="listbox"
+      aria-label={ariaLabel ?? "Selecionar opção"}
+      onKeyDown={portalMenu ? handleKeyDown : undefined}
+      style={portalMenu ? { position: "fixed", top: menuPosition.top, left: menuPosition.left, width: menuPosition.width, maxHeight: menuPosition.maxHeight, zIndex: 110, visibility: menuPosition.width ? "visible" : "hidden" } : undefined}
+    >
+      <label className="category-select-search">
+        <Icon name="search" size={13} />
+        <input
+          autoFocus
+          type="search"
+          value={search}
+          aria-label={`Pesquisar ${ariaLabel ?? "opções"}`}
+          onChange={(event) => { setSearch(event.target.value); setActiveIndex(0); }}
+          placeholder="Pesquisar..."
+        />
+        {search && (
+          <button
+            type="button"
+            className="search-clear-btn"
+            aria-label="Limpar pesquisa"
+            onClick={() => { setSearch(""); setActiveIndex(0); }}
+          >
+            ×
+          </button>
+        )}
+      </label>
+      <div className="category-select-options">
+        {filtered.map((option, index) => (
+          <button
+            key={option.value}
+            type="button"
+            role="option"
+            tabIndex={-1}
+            disabled={option.disabled}
+            ref={(element) => { optionRefs.current[index] = element; }}
+            aria-selected={option.value === value}
+            className={`category-select-option ${option.value === value ? "selected" : ""} ${index === activeIndex ? "keyboard-active" : ""}`}
+            onMouseEnter={() => setActiveIndex(index)}
+            onClick={() => choose(option)}
+          >
+            <span className="category-option-check" aria-hidden="true">{option.value === value && <Icon name="check" size={13} />}</span>
+            <span className="category-option-copy"><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
+          </button>
+        ))}
+        {filtered.length === 0 && <div className="category-select-empty">Sem resultados para “{search.trim()}”.</div>}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div className={`category-select searchable-select ${className}`} ref={containerRef} onKeyDown={handleKeyDown}>
@@ -1237,42 +1373,261 @@ function SearchableSelect({ value, options, onChange, ariaLabel, placeholder = "
         <span className={`searchable-value ${selected ? "" : "searchable-placeholder"}`}>{selected?.label ?? placeholder}</span>
         <Icon name="chevron" size={14} />
       </button>
-      {open && (
-        <div className="category-select-menu searchable-menu" role="listbox" aria-label={ariaLabel ?? "Selecionar opção"}>
-          <label className="category-select-search">
-            <Icon name="search" size={13} />
-            <input
-              autoFocus
-              type="search"
-              value={search}
-              aria-label={`Pesquisar ${ariaLabel ?? "opções"}`}
-              onChange={(event) => { setSearch(event.target.value); setActiveIndex(0); }}
-              placeholder="Pesquisar..."
-            />
-          </label>
-          <div className="category-select-options">
-            {filtered.map((option, index) => (
-              <button
-                key={option.value}
-                type="button"
-                role="option"
-                tabIndex={-1}
-                ref={(element) => { optionRefs.current[index] = element; }}
-                aria-selected={option.value === value}
-                className={`category-select-option ${option.value === value ? "selected" : ""} ${index === activeIndex ? "keyboard-active" : ""}`}
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => choose(option)}
-              >
-                <span className="category-option-check" aria-hidden="true">{option.value === value && <Icon name="check" size={13} />}</span>
-                <span className="category-option-copy"><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
-              </button>
-            ))}
-            {filtered.length === 0 && <div className="category-select-empty">Sem resultados para “{search.trim()}”.</div>}
-          </div>
-        </div>
-      )}
+      {menu && (portalMenu && typeof document !== "undefined" ? createPortal(menu, document.body) : menu)}
     </div>
   );
+}
+
+function ReportDateRangePicker({ startDate, endDate, onSelect }: {
+  startDate: string;
+  endDate: string;
+  onSelect: (start: string, end: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [choosingMonth, setChoosingMonth] = useState(false);
+  const [draftStart, setDraftStart] = useState(startDate);
+  const [draftEnd, setDraftEnd] = useState(endDate);
+  const [visibleMonth, setVisibleMonth] = useState(() => new Date(`${startDate}T12:00:00`));
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const year = visibleMonth.getFullYear();
+  const month = visibleMonth.getMonth();
+  const monthName = new Intl.DateTimeFormat("pt-AO", { month: "long" }).format(visibleMonth);
+  const monthNames = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat("pt-AO", { month: "short" }).format(new Date(year, index, 1, 12)));
+  const weekdayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+  const firstWeekday = (new Date(year, month, 1, 12).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0, 12).getDate();
+  const calendarDays: (string | null)[] = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, index) => toISODate(new Date(year, month, index + 1, 12))),
+  ];
+  while (calendarDays.length % 7 !== 0) calendarDays.push(null);
+  const formatDate = (date: string) => date ? formatReportDate(date) : "Selecionar data";
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointer = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      setChoosingMonth(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("mousedown", handlePointer);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handlePointer);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
+
+  const openCalendar = () => {
+    const initialDate = startDate || getLocalDateString();
+    setDraftStart(startDate);
+    setDraftEnd(endDate);
+    setVisibleMonth(new Date(`${initialDate}T12:00:00`));
+    setChoosingMonth(false);
+    setOpen(true);
+  };
+
+  const selectDay = (date: string) => {
+    if (!draftStart || draftEnd || date < draftStart) {
+      setDraftStart(date);
+      setDraftEnd("");
+      return;
+    }
+    setDraftEnd(date);
+    onSelect(draftStart, date);
+    setOpen(false);
+    setChoosingMonth(false);
+    triggerRef.current?.focus();
+  };
+
+  const changeMonth = (amount: number) => {
+    setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1, 12));
+  };
+
+  return <div className="report-date-picker" ref={containerRef}>
+    <button className="report-date-trigger" type="button" ref={triggerRef} aria-haspopup="dialog" aria-expanded={open} aria-label={`Selecionar período: ${formatDate(startDate)} até ${formatDate(endDate)}`} onClick={() => { if (open) setOpen(false); else openCalendar(); }}>
+      <Icon name="calendar" size={16} />
+      <span>{formatDate(startDate)} <i>—</i> {formatDate(endDate)}</span>
+      <Icon name="chevron" size={14} />
+    </button>
+    {open && <div className="report-calendar-popover" role="dialog" aria-label="Selecionar intervalo de datas">
+      <div className="report-calendar-summary">
+        <span>Período do relatório</span>
+        <strong>{formatDate(draftStart)} <i>—</i> {formatDate(draftEnd)}</strong>
+        <small>{draftStart && !draftEnd ? "Agora selecione a data final." : "Selecione a data inicial no calendário."}</small>
+      </div>
+      <div className="report-calendar-navigation">
+        <button type="button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}>‹</button>
+        <button className="report-calendar-month-trigger" type="button" aria-expanded={choosingMonth} onClick={() => setChoosingMonth((current) => !current)}>{monthName} {year}<Icon name="chevron" size={13} /></button>
+        <button type="button" aria-label="Mês seguinte" onClick={() => changeMonth(1)}>›</button>
+      </div>
+      {choosingMonth ? <div className="report-calendar-month-picker">
+        <div className="report-calendar-year"><button type="button" aria-label="Ano anterior" onClick={() => setVisibleMonth(new Date(year - 1, month, 1, 12))}>‹</button><strong>{year}</strong><button type="button" aria-label="Ano seguinte" onClick={() => setVisibleMonth(new Date(year + 1, month, 1, 12))}>›</button></div>
+        <div className="report-calendar-month-grid">{monthNames.map((name, index) => <button type="button" className={index === month ? "selected" : ""} key={`${year}-${index}`} onClick={() => { setVisibleMonth(new Date(year, index, 1, 12)); setChoosingMonth(false); }}>{name}</button>)}</div>
+      </div> : <div className="report-calendar-grid">
+        {weekdayNames.map((name) => <span className="report-calendar-weekday" key={name}>{name}</span>)}
+        {calendarDays.map((date, index) => {
+          if (!date) return <span className="report-calendar-empty" key={`empty-${index}`} />;
+          const isStart = date === draftStart;
+          const isEnd = date === draftEnd;
+          const isInRange = Boolean(draftStart && draftEnd && date > draftStart && date < draftEnd);
+          const isToday = date === getLocalDateString();
+          return <button type="button" key={date} className={`report-calendar-day${isStart || isEnd ? " selected" : ""}${isInRange ? " in-range" : ""}${isToday ? " today" : ""}`} aria-pressed={isStart || isEnd} aria-label={formatDate(date)} onClick={() => selectDay(date)}>{Number(date.slice(-2))}</button>;
+        })}
+      </div>}
+      <div className="report-calendar-footer"><button type="button" onClick={() => { setOpen(false); setChoosingMonth(false); }}>Cancelar</button><span>Datas no formato dia/mês/ano</span></div>
+    </div>}
+  </div>;
+}
+
+function FinanceDatePicker({ value, onChange, ariaLabel, minDate, maxDate }: {
+  value: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  minDate?: string;
+  maxDate?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [choosingMonth, setChoosingMonth] = useState(false);
+  const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
+  const [visibleMonth, setVisibleMonth] = useState(() => new Date(`${(value || getLocalDateString())}T12:00:00`));
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const year = visibleMonth.getFullYear();
+  const month = visibleMonth.getMonth();
+  const isDisabledDate = (date: string) => Boolean((minDate && date < minDate) || (maxDate && date > maxDate));
+  const monthName = new Intl.DateTimeFormat("pt-AO", { month: "long" }).format(visibleMonth);
+  const monthNames = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat("pt-AO", { month: "short" }).format(new Date(year, index, 1, 12)));
+  const weekdayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+  const firstWeekday = (new Date(year, month, 1, 12).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const calendarDays: (string | null)[] = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, index) => toISODate(new Date(year, month, index + 1, 12))),
+  ];
+  while (calendarDays.length % 7 !== 0) calendarDays.push(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointer = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!containerRef.current?.contains(target) && !popoverRef.current?.contains(target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointer);
+    return () => document.removeEventListener("mousedown", handlePointer);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const updatePopoverPosition = () => {
+      const triggerBounds = triggerRef.current?.getBoundingClientRect();
+      const popover = popoverRef.current;
+      if (!triggerBounds || !popover) return;
+      const popoverHeight = popover.offsetHeight;
+      const popoverWidth = popover.offsetWidth;
+      const viewportMargin = 12;
+      const gap = 8;
+      const spaceBelow = window.innerHeight - triggerBounds.bottom - viewportMargin;
+      const spaceAbove = triggerBounds.top - viewportMargin;
+      const opensUp = spaceBelow < popoverHeight + gap && spaceAbove > spaceBelow;
+      const requestedTop = opensUp
+        ? triggerBounds.top - popoverHeight - gap
+        : triggerBounds.bottom + gap;
+      const maxTop = Math.max(viewportMargin, window.innerHeight - popoverHeight - viewportMargin);
+      const maxLeft = Math.max(viewportMargin, window.innerWidth - popoverWidth - viewportMargin);
+      setPopoverPosition({
+        top: Math.max(viewportMargin, Math.min(requestedTop, maxTop)),
+        left: Math.max(viewportMargin, Math.min(triggerBounds.left, maxLeft)),
+      });
+    };
+    updatePopoverPosition();
+    window.addEventListener("resize", updatePopoverPosition);
+    document.addEventListener("scroll", updatePopoverPosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePopoverPosition);
+      document.removeEventListener("scroll", updatePopoverPosition, true);
+    };
+  }, [open, choosingMonth, month, year]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      setChoosingMonth(false);
+      setPopoverPosition(null);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("keydown", handleEscape, true);
+    return () => document.removeEventListener("keydown", handleEscape, true);
+  }, [open]);
+
+  const openCalendar = () => {
+    const initialDate = value || getLocalDateString();
+    setPopoverPosition(null);
+    setVisibleMonth(new Date(`${initialDate}T12:00:00`));
+    setChoosingMonth(false);
+    setOpen(true);
+  };
+
+  const closeCalendar = () => {
+    setOpen(false);
+    setChoosingMonth(false);
+    setPopoverPosition(null);
+    triggerRef.current?.focus();
+  };
+
+  const selectDate = (date: string) => {
+    if (isDisabledDate(date)) return;
+    onChange(date);
+    closeCalendar();
+  };
+
+  const changeMonth = (amount: number) => {
+    setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1, 12));
+  };
+
+  return <div className="finance-date-picker" ref={containerRef}>
+    <button className="finance-date-trigger" type="button" ref={triggerRef} aria-haspopup="dialog" aria-expanded={open} aria-label={`${ariaLabel}: ${formatReportDate(value)}`} onClick={() => { if (open) setOpen(false); else openCalendar(); }}>
+      <Icon name="calendar" size={16} />
+      <span>{formatReportDate(value)}</span>
+      <Icon name="chevron" size={14} />
+    </button>
+    {open && typeof document !== "undefined" && createPortal(<div className="report-calendar-popover finance-calendar-popover" role="dialog" aria-label={ariaLabel} ref={popoverRef} style={{ top: popoverPosition?.top ?? 0, left: popoverPosition?.left ?? 0, visibility: popoverPosition ? "visible" : "hidden" }}>
+      <div className="report-calendar-summary">
+        <span>Selecionar data</span>
+        <strong>{formatReportDate(value)}</strong>
+        <small>Escolha o dia no calendário.</small>
+      </div>
+      <div className="report-calendar-navigation">
+        <button type="button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}>‹</button>
+        <button className="report-calendar-month-trigger" type="button" aria-expanded={choosingMonth} onClick={() => setChoosingMonth((current) => !current)}>{monthName} {year}<Icon name="chevron" size={13} /></button>
+        <button type="button" aria-label="Mês seguinte" onClick={() => changeMonth(1)}>›</button>
+      </div>
+      {choosingMonth ? <div className="report-calendar-month-picker">
+        <div className="report-calendar-year"><button type="button" aria-label="Ano anterior" onClick={() => setVisibleMonth(new Date(year - 1, month, 1, 12))}>‹</button><strong>{year}</strong><button type="button" aria-label="Ano seguinte" onClick={() => setVisibleMonth(new Date(year + 1, month, 1, 12))}>›</button></div>
+        <div className="report-calendar-month-grid">{monthNames.map((name, index) => <button type="button" className={index === month ? "selected" : ""} key={`${year}-${index}`} onClick={() => { setVisibleMonth(new Date(year, index, 1, 12)); setChoosingMonth(false); }}>{name}</button>)}</div>
+      </div> : <div className="report-calendar-grid">
+        {weekdayNames.map((name) => <span className="report-calendar-weekday" key={name}>{name}</span>)}
+        {calendarDays.map((date, index) => {
+          if (!date) return <span className="report-calendar-empty" key={`empty-${index}`} />;
+          const isSelected = date === value;
+          const isToday = date === getLocalDateString();
+          const isDisabled = isDisabledDate(date);
+          return <button type="button" key={date} disabled={isDisabled} className={`report-calendar-day${isSelected ? " selected" : ""}${isToday ? " today" : ""}${isDisabled ? " disabled" : ""}`} aria-pressed={isSelected} aria-label={formatReportDate(date)} onClick={() => selectDate(date)}>{Number(date.slice(-2))}</button>;
+        })}
+      </div>}
+      <div className="report-calendar-footer"><button type="button" disabled={isDisabledDate(getLocalDateString())} onClick={() => selectDate(getLocalDateString())}>Hoje</button><span>Datas no formato dia/mês/ano</span><button type="button" onClick={closeCalendar}>Fechar</button></div>
+    </div>, document.body)}
+  </div>;
 }
 
 function Dashboard({ accounts, dues, movements, journalEntries, query, period, userName, onPeriod, onNavigate }: {
@@ -1388,6 +1743,7 @@ function JournalAccountPicker({ lineId, lineNumber, selectedCode, journal, descr
 }
 
 function JournalConfigModal({ diaries, diary, onClose, onSave }: { diaries: AccountingJournal[]; diary: AccountingJournal | null; onClose: () => void; onSave: (journal: AccountingJournalPayload, diaryId?: string) => void }) {
+  useEscapeKey(onClose);
   const journalAccounts = useContext(LedgerAccountsContext);
   const [code, setCode] = useState(diary?.code ?? "");
   const [name, setName] = useState(diary?.name ?? "");
@@ -1396,9 +1752,24 @@ function JournalConfigModal({ diaries, diary, onClose, onSave }: { diaries: Acco
   const [defaultAccountCode, setDefaultAccountCode] = useState(diary?.defaultAccountCode ?? "");
   const [documentPrefix, setDocumentPrefix] = useState(diary?.documentPrefix ?? "");
   const [numberingFrequency, setNumberingFrequency] = useState<"Anual" | "Mensal">(diary?.numberingFrequency ?? "Anual");
-  const [manualAllowed, setManualAllowed] = useState(diary?.manualAllowed ?? true);
-  const [automaticAllowed, setAutomaticAllowed] = useState(diary?.automaticAllowed ?? false);
+  const [journalMode, setJournalMode] = useState<"manual" | "automatic">(diary?.manualAllowed ? "manual" : diary?.automaticAllowed ? "automatic" : "manual");
+  const manualAllowed = journalMode === "manual";
+  const automaticAllowed = journalMode === "automatic";
   const [error, setError] = useState("");
+  const previewNumber = formatJournalDocumentNumber({
+    id: diary?.id ?? "preview",
+    code: code.trim().toUpperCase() || "NOVO",
+    name,
+    description,
+    type,
+    defaultAccountCode,
+    documentPrefix: documentPrefix || code.trim().toUpperCase() || "NOVO",
+    numberingFrequency,
+    active: true,
+    manualAllowed,
+    automaticAllowed,
+    isDefault: diary?.isDefault ?? false,
+  }, getLocalDateString(), 1);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1423,10 +1794,6 @@ function JournalConfigModal({ diaries, diary, onClose, onSave }: { diaries: Acco
       setError("Indique o prefixo documental.");
       return;
     }
-    if (!manualAllowed && !automaticAllowed) {
-      setError("Ative pelo menos um modo de utilização do diário.");
-      return;
-    }
     onSave({
       code: normalizedCode,
       name: name.trim(),
@@ -1441,10 +1808,72 @@ function JournalConfigModal({ diaries, diary, onClose, onSave }: { diaries: Acco
     }, diary?.id);
   };
 
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal journal-config-modal" role="dialog" aria-modal="true" aria-labelledby="journal-config-title"><div className="modal-header"><div><span className="eyebrow">CONTABILIDADE · CONFIGURAÇÃO</span><h2 id="journal-config-title">{diary ? "Personalizar diário" : "Criar novo diário"}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div><form onSubmit={submit}><div className="journal-config-grid"><label className="form-label">Código único na empresa<input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Ex.: SAL" /></label><label className="form-label">Nome do diário<input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: Diário de salários" /></label></div><label className="form-label">Descrição / finalidade<input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Explique para que serve este diário" /></label><div className="journal-config-grid"><label className="form-label">Tipo<select value={type} onChange={(event) => setType(event.target.value as JournalType)}><option>Geral</option><option>Caixa</option><option>Bancos</option><option>Compras</option><option>Vendas</option><option>Personalizado</option></select></label><label className="form-label">Conta predefinida (opcional)<SearchableSelect value={defaultAccountCode} onChange={setDefaultAccountCode} ariaLabel="Conta predefinida (opcional)" placeholder="Sem conta predefinida" options={[{ value: "", label: "Sem conta predefinida" }, ...journalAccounts.filter((account) => account.active && account.postingAllowed).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label></div><div className="journal-config-grid"><label className="form-label">Prefixo documental<input value={documentPrefix} onChange={(event) => setDocumentPrefix(event.target.value)} placeholder="Ex.: SAL ou SAL/2026" /></label><label className="form-label">Numeração<select value={numberingFrequency} onChange={(event) => setNumberingFrequency(event.target.value as "Anual" | "Mensal")}><option>Anual</option><option>Mensal</option></select></label></div><div className="journal-number-preview"><span>Exemplo do próximo documento</span><strong>{formatJournalDocumentNumber({ id: diary?.id ?? "preview", code: code.trim().toUpperCase() || "NOVO", name, description, type, defaultAccountCode, documentPrefix: documentPrefix || code.trim().toUpperCase() || "NOVO", numberingFrequency, active: true, manualAllowed, automaticAllowed, isDefault: diary?.isDefault ?? false }, getLocalDateString(), 1)}</strong></div><fieldset className="journal-mode-fieldset"><legend>Utilização permitida</legend><label><input type="checkbox" checked={manualAllowed} onChange={(event) => setManualAllowed(event.target.checked)} /> Lançamentos manuais</label><label><input type="checkbox" checked={automaticAllowed} onChange={(event) => setAutomaticAllowed(event.target.checked)} /> Lançamentos automáticos</label></fieldset>{diary && <div className="account-mapping"><span>Histórico preservado</span><small>A alteração afeta apenas novos lançamentos. Documentos existentes mantêm o nome, código e número originais. Diários com movimentos não podem ser eliminados; desative-os.</small></div>}{error && <div className="form-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar diário</button></div></form></div></div>;
+  return typeof document === "undefined" ? null : createPortal(
+    <div className="modal-backdrop journal-config-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="modal journal-config-modal" role="dialog" aria-modal="true" aria-labelledby="journal-config-title">
+        <div className="journal-config-header">
+          <div className="journal-config-heading">
+            <span className="journal-config-mark"><Icon name="receipt" size={18} /></span>
+            <div><span className="eyebrow">CONTABILIDADE · DIÁRIO</span><h2 id="journal-config-title">{diary ? "Editar diário" : "Criar novo diário"}</h2><p>Defina a finalidade, a numeração e como este diário será utilizado.</p></div>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button>
+        </div>
+        <form onSubmit={submit}>
+          <div className="journal-config-body">
+            <section className="journal-config-section">
+              <div className="journal-config-section-heading"><span>01</span><div><h3>Identificação</h3><p>Informação para reconhecer e organizar este diário.</p></div></div>
+              <div className="journal-config-grid journal-config-identity-grid">
+                <label className="form-label">Código único *<input value={code} onChange={(event) => { setCode(event.target.value); setError(""); }} placeholder="Ex.: SAL" /><small>Sem espaços; aceita letras, números, hífen e sublinhado.</small></label>
+                <label className="form-label">Nome do diário *<input value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Ex.: Diário de salários" /></label>
+              </div>
+              <label className="form-label">Descrição / finalidade *<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Explique para que serve este diário" /></label>
+            </section>
+            <section className="journal-config-section">
+              <div className="journal-config-section-heading"><span>02</span><div><h3>Configuração contabilística</h3><p>Defina o tipo de operações e a sequência dos documentos.</p></div></div>
+              <div className="journal-config-grid">
+                <div className="form-label"><span>Tipo</span><SearchableSelect value={type} onChange={(value) => setType(value as JournalType)} ariaLabel="Tipo de diário" portalMenu options={["Geral", "Caixa", "Bancos", "Compras", "Vendas", "Personalizado"]} /></div>
+                <div className="form-label"><span className="journal-config-label-line">Conta predefinida <small>Opcional</small></span><SearchableSelect value={defaultAccountCode} onChange={setDefaultAccountCode} ariaLabel="Conta predefinida (opcional)" placeholder="Sem conta predefinida" portalMenu options={[{ value: "", label: "Sem conta predefinida" }, ...journalAccounts.filter((account) => account.active && account.postingAllowed).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></div>
+                <label className="form-label">Prefixo documental *<input value={documentPrefix} onChange={(event) => { setDocumentPrefix(event.target.value); setError(""); }} placeholder="Ex.: SAL ou SAL/2026" /></label>
+                <div className="form-label"><span>Frequência da numeração</span><SearchableSelect value={numberingFrequency} onChange={(value) => setNumberingFrequency(value as "Anual" | "Mensal")} ariaLabel="Frequência da numeração" portalMenu options={["Anual", "Mensal"]} /></div>
+              </div>
+              <div className="journal-number-preview">
+                <span className="journal-number-preview-icon"><Icon name="receipt" size={16} /></span>
+                <div><span>PRÓXIMO NÚMERO DE DOCUMENTO</span><small>A sequência é gerada automaticamente pelo diário.</small></div>
+                <strong>{previewNumber}</strong>
+              </div>
+            </section>
+            <section className="journal-config-section">
+              <div className="journal-config-section-heading"><span>03</span><div><h3>Como este diário será utilizado?</h3><p>Escolha a modalidade que melhor representa este diário.</p></div></div>
+              <div className="journal-mode-guidance"><strong>Escolha uma modalidade</strong><span>Ao guardar, a opção não selecionada ficará inativa. Pode alterar esta escolha ao editar o diário.</span></div>
+              <fieldset className="journal-mode-fieldset">
+                <legend>Modalidade do diário</legend>
+                <label className={`journal-mode-option${manualAllowed ? " is-selected" : ""}`}>
+                  <input className="journal-mode-input" type="radio" name="journal-mode" value="manual" checked={manualAllowed} onChange={() => { setJournalMode("manual"); setError(""); }} aria-describedby="journal-manual-mode-description" />
+                  <span className="journal-mode-copy"><strong>Lançamentos manuais</strong><small id="journal-manual-mode-description">Permite criar e contabilizar lançamentos diretamente neste diário.</small></span>
+                  <span className="journal-mode-radio" aria-hidden="true"><span /></span>
+                </label>
+                <label className={`journal-mode-option${automaticAllowed ? " is-selected" : ""}`}>
+                  <input className="journal-mode-input" type="radio" name="journal-mode" value="automatic" checked={automaticAllowed} onChange={() => { setJournalMode("automatic"); setError(""); }} aria-describedby="journal-automatic-mode-description" />
+                  <span className="journal-mode-copy"><strong>Lançamentos automáticos</strong><small id="journal-automatic-mode-description">Permite que operações compatíveis encaminhem movimentos para este diário.</small></span>
+                  <span className="journal-mode-radio" aria-hidden="true"><span /></span>
+                </label>
+              </fieldset>
+            </section>
+            {diary && <div className="account-mapping"><span>Histórico preservado</span><small>A alteração afeta apenas novos lançamentos. Documentos existentes mantêm o nome, código e número originais. Diários com movimentos não podem ser eliminados; desative-os.</small></div>}
+          </div>
+          <div className="journal-config-footer">
+            {error && <div className="form-error" role="alert">{error}</div>}
+            <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar diário</button></div>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 function JournalEntryModal({ userId, teamId, entries, diaries, draft, accounting, onClose, onSave }: { userId: string; teamId?: string; entries: JournalEntry[]; diaries: AccountingJournal[]; draft: DraftJournalEntry | null; accounting: AppSettings["accounting"]; onClose: () => void; onSave: (entry: JournalEntryPayload, draftId?: string) => string | null }) {
+  useEscapeKey(onClose);
   const journalAccounts = useContext(LedgerAccountsContext);
   const currentDate = getLocalDateString();
   const openPeriodStart = accounting.exerciseStart;
@@ -1633,7 +2062,7 @@ function JournalEntryModal({ userId, teamId, entries, diaries, draft, accounting
     onClose();
   };
 
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  return typeof document === "undefined" ? null : createPortal(<div className="modal-backdrop journal-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="modal journal-modal" role="dialog" aria-modal="true" aria-labelledby="journal-modal-title">
       <div className="modal-header"><div><span className="eyebrow">CONTABILIDADE · PGC · MANUAL</span><h2 id="journal-modal-title">{draft ? "Editar rascunho" : "Novo lançamento"}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
       <ol className="journal-steps" aria-label="Passos do lançamento">
@@ -1648,14 +2077,14 @@ function JournalEntryModal({ userId, teamId, entries, diaries, draft, accounting
         {step === 0 && <section className="journal-form-section">
           <div className="journal-section-heading"><strong>Dados do lançamento</strong><span>Campos com * são obrigatórios para contabilizar</span></div>
           <div className="journal-form-meta">
-            <label className="form-label">Data *<input type="date" value={date} min={openPeriodStart} max={openPeriodEnd} onChange={(event) => { setDate(event.target.value); setError(""); }} /></label>
-            <label className="form-label">Diário *<select value={journalId} onChange={(event) => { setJournalId(event.target.value); setError(""); }}><option value="">Selecionar diário ativo</option>{draftJournalAvailable && <option value={selectedJournal.id} disabled>{selectedJournal.code} · {selectedJournal.name} (inativo ou não manual)</option>}{availableJournals.map((journal) => <option value={journal.id} key={journal.id}>{journal.code} · {journal.name}</option>)}</select></label>
+            <div className="form-label"><span>Data *</span><FinanceDatePicker value={date} minDate={openPeriodStart} maxDate={openPeriodEnd} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data do lançamento" /></div>
+            <div className="form-label"><span>Diário *</span><SearchableSelect value={journalId} onChange={(value) => { setJournalId(value); setError(""); }} ariaLabel="Diário do lançamento" portalMenu options={[{ value: "", label: "Selecionar diário ativo" }, ...(draftJournalAvailable && selectedJournal ? [{ value: selectedJournal.id, label: `${selectedJournal.code} · ${selectedJournal.name} (inativo ou não manual)`, disabled: true }] : []), ...availableJournals.map((journal) => ({ value: journal.id, label: `${journal.code} · ${journal.name}` }))]} /></div>
             <label className="form-label">Número do lançamento<input value={documentNumber} placeholder="Selecione um diário" readOnly aria-readonly="true" /><small className="field-hint">Gerado pelo diário · {selectedJournal?.numberingFrequency ?? "Numeração pendente"}</small></label>
           </div>
           {selectedJournal?.defaultAccountCode && <div className="journal-default-account">Conta predefinida do diário: <strong>{selectedJournal.defaultAccountCode} · {journalAccounts.find((account) => account.code === selectedJournal.defaultAccountCode)?.name ?? "Conta"}</strong></div>}
           <label className="form-label">Descrição *<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Descreva a operação contabilística..." autoFocus /></label>
           <div className="journal-form-meta journal-document-grid"><label className="form-label">Documento de origem<input value={sourceDocument} onChange={(event) => setSourceDocument(event.target.value)} placeholder="Ex.: FT 001/2026 (opcional)" /></label><label className="form-label">Referência<input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Referência interna ou externa (opcional)" /></label></div>
-          <div className="journal-attachment-row"><label className="form-label">Anexo (opcional)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" disabled={uploadingAttachment} onChange={async (event) => {
+          <div className="journal-attachment-row"><label className="form-label journal-attachment-label">Anexo (opcional)<span className="journal-file-control"><input className="journal-file-input" aria-label="Selecionar ficheiro de anexo" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" disabled={uploadingAttachment} onChange={async (event) => {
             const file = event.target.files?.[0];
             if (!file) return;
             setUploadingAttachment(true);
@@ -1670,13 +2099,14 @@ function JournalEntryModal({ userId, teamId, entries, diaries, draft, accounting
               setError("Não foi possível enviar o anexo para o Appwrite Storage.");
             } finally {
               setUploadingAttachment(false);
+              event.target.value = "";
             }
-          }} /></label>{uploadingAttachment && <span className="attachment-name">A enviar anexo...</span>}{!uploadingAttachment && attachmentName && <span className="attachment-name"><Icon name="receipt" size={14} /> {attachmentFileId ? <a href={getAttachmentViewUrl(attachmentFileId)} target="_blank" rel="noreferrer">{attachmentName}</a> : attachmentName}<button type="button" aria-label="Remover anexo" onClick={() => {
+          }} /><span className="journal-file-prompt"><span className="journal-file-icon"><Icon name="receipt" size={15} /></span><span><strong>{uploadingAttachment ? "A enviar anexo..." : "Selecionar ficheiro"}</strong><small>PDF, PNG, JPG ou WEBP</small></span><span className="journal-file-action">{uploadingAttachment ? "Aguarde" : "Procurar"}</span></span></span></label>{!uploadingAttachment && attachmentName && <span className="attachment-name"><Icon name="receipt" size={14} /> {attachmentFileId ? <a href={getAttachmentViewUrl(attachmentFileId)} target="_blank" rel="noreferrer">{attachmentName}</a> : attachmentName}<button type="button" aria-label="Remover anexo" onClick={() => {
             if (attachmentFileId) deleteAttachment(attachmentFileId).catch(() => undefined);
             setAttachmentName("");
             setAttachmentFileId("");
           }}>×</button></span>}</div>
-          <label className="form-label journal-template-label">Modelo de lançamento (opcional)<select value={templateId} onChange={(event) => applyTemplate(event.target.value)}><option value="">Escolher um modelo para sugerir contas</option>{journalTemplates.map((template) => <option value={template.id} key={template.id}>{template.name}</option>)}</select><small className="field-hint">Os modelos preenchem contas sugeridas. Confirme as contas e valores antes de contabilizar.</small></label>
+          <div className="form-label journal-template-label"><span>Modelo de lançamento (opcional)</span><SearchableSelect value={templateId} onChange={applyTemplate} ariaLabel="Modelo de lançamento" portalMenu options={[{ value: "", label: "Escolher um modelo para sugerir contas" }, ...journalTemplates.map((template) => ({ value: template.id, label: template.name }))]} /><small className="field-hint">Os modelos preenchem contas sugeridas. Confirme as contas e valores antes de contabilizar.</small></div>
         </section>}
         {step === 1 && <section className="journal-form-section">
           <div className="journal-section-heading"><strong>Linhas do lançamento</strong><span>Adicione as contas e indique os valores correspondentes</span></div>
@@ -1697,7 +2127,7 @@ function JournalEntryModal({ userId, teamId, entries, diaries, draft, accounting
         <div className="modal-actions journal-modal-actions"><span className="journal-step-progress">Passo {step + 1} de {journalSteps.length}</span><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="button" className="button button-outline" onClick={saveDraft}>Guardar rascunho</button>{step > 0 && <button type="button" className="button button-outline" onClick={() => goToStep(step - 1)}>Voltar</button>}{step < journalSteps.length - 1 ? <button type="button" className="button button-primary" onClick={() => goToStep(step + 1)}>Continuar</button> : <button type="submit" className="button button-primary" disabled={!isBalanced || !validDate || !selectedJournal?.active || !selectedJournal.manualAllowed}><Icon name="check" size={16} /> Validar e contabilizar</button>}</div>
       </form>
     </div>
-  </div>;
+  </div>, document.body);
 }
 
 function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { diaries: AccountingJournal[]; entries: JournalEntry[]; onSaveDiary: (journal: AccountingJournalPayload, diaryId?: string) => void; onToggleDiary: (diaryId: string) => void }) {
@@ -1705,8 +2135,11 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDiary, setEditingDiary] = useState<AccountingJournal | null>(null);
+  const [selectedDiaryId, setSelectedDiaryId] = useState<string | null>(null);
   const normalizedSearch = normalizeSearchText(search.trim());
   const filteredDiaries = diaries.filter((diary) => normalizeSearchText(`${diary.code} ${diary.name} ${diary.description} ${diary.type}`).includes(normalizedSearch));
+  const selectedDiary = diaries.find((diary) => diary.id === selectedDiaryId) ?? null;
+  const diaryEntries = selectedDiary ? entries.filter((entry) => entry.journalId === selectedDiary.id).sort((left, right) => right.date.localeCompare(left.date)) : [];
   const openNewDiary = () => {
     setEditingDiary(null);
     setModalOpen(true);
@@ -1720,6 +2153,8 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
     setModalOpen(false);
     setEditingDiary(null);
   };
+  const formatDate = (date: string) => date ? date.split("-").reverse().join("/") : "—";
+  const lineAmount = (amount: number | string) => typeof amount === "number" ? amount : parseAmountInput(amount) ?? 0;
 
   return <>
     <section className="panel journal-management-panel">
@@ -1736,17 +2171,23 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
           <thead><tr><th>CÓDIGO / DIÁRIO</th><th>TIPO</th><th>CONTA PREDEFINIDA</th><th>NUMERAÇÃO</th><th>MOVIMENTOS</th><th>ESTADO</th><th>AÇÕES</th></tr></thead>
           <tbody>{filteredDiaries.map((diary) => {
             const relatedEntries = entries.filter((entry) => entry.journalId === diary.id);
-                  const today = getLocalDateString();
-                  const exampleNumber = formatJournalDocumentNumber(diary, today, getNextEntryNumber(entries, diary, today));
+            const today = getLocalDateString();
+            const exampleNumber = formatJournalDocumentNumber(diary, today, getNextEntryNumber(entries, diary, today));
             const defaultAccount = journalAccounts.find((account) => account.code === diary.defaultAccountCode);
-            return <tr key={diary.id}>
+            return <tr key={diary.id} tabIndex={0} aria-label={`Ver histórico do diário ${diary.name}`} onClick={() => setSelectedDiaryId(diary.id)} onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setSelectedDiaryId(diary.id);
+              }
+            }}>
               <td><span className="journal-management-code">{diary.code}</span><strong className="account-title journal-management-name">{diary.name}{diary.isDefault && <span className="journal-default-pill">Predefinido</span>}</strong><small className="journal-management-description">{diary.description}</small></td>
               <td>{diary.type}</td>
               <td>{defaultAccount ? <><span className="account-code">{defaultAccount.code}</span><small className="journal-management-description">{defaultAccount.name}</small></> : "—"}</td>
               <td><span>{diary.numberingFrequency}</span><small className="journal-management-description">{exampleNumber}</small></td>
               <td>{relatedEntries.length}</td>
               <td><span className={`category-status ${diary.active ? "status-active" : "status-inactive"}`}><i />{diary.active ? "Ativo" : "Inativo"}</span><small className="journal-management-description">{diary.manualAllowed ? "Manual" : ""}{diary.manualAllowed && diary.automaticAllowed ? " · " : ""}{diary.automaticAllowed ? "Automático" : ""}</small></td>
-              <td><div className="journal-management-actions"><button className="category-toggle" onClick={() => openEditDiary(diary)}>Editar</button><button className="category-toggle" onClick={() => onToggleDiary(diary.id)}>{diary.active ? "Desativar" : "Ativar"}</button></div></td>
+              <td><div className="journal-management-actions"><button className="category-toggle" onClick={(event) => { event.stopPropagation(); openEditDiary(diary); }}>Editar</button><button className="category-toggle" onClick={(event) => { event.stopPropagation(); onToggleDiary(diary.id); }}>{diary.active ? "Desativar" : "Ativar"}</button></div></td>
             </tr>;
           })}</tbody>
         </table>
@@ -1754,13 +2195,54 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
       </div>
       <div className="account-footnote">Os diários pertencem à empresa e não podem ser eliminados; desative os que deixarem de ser utilizados. Os lançamentos históricos mantêm os dados originais.</div>
     </section>
+    {selectedDiary && <FinanceDrawer className="accounting-journal-drawer" label={`Histórico do diário ${selectedDiary.name}`} onClose={() => setSelectedDiaryId(null)}>
+      <div className="finance-drawer-header">
+        <div><span className="eyebrow">CONTABILIDADE · {selectedDiary.code}</span><h2>{selectedDiary.name}</h2><p>{selectedDiary.description}</p></div>
+        <button type="button" className="icon-button" onClick={() => setSelectedDiaryId(null)} aria-label="Fechar histórico do diário"><Icon name="close" size={20} /></button>
+      </div>
+      <div className="accounting-journal-drawer-summary">
+        <span><strong>{diaryEntries.length}</strong> {diaryEntries.length === 1 ? "lançamento" : "lançamentos"}</span>
+        <span>{selectedDiary.type} · {selectedDiary.active ? "Ativo" : "Inativo"}</span>
+      </div>
+      {diaryEntries.length === 0 ? <div className="list-empty-state journal-content-empty"><span>Este diário ainda não tem lançamentos.</span><small>Os lançamentos associados a este diário aparecerão aqui.</small></div> : <div className="journal-content-entries">
+        {diaryEntries.map((entry) => {
+          const debitTotal = entry.lines.reduce((total, line) => total + lineAmount(line.debit), 0);
+          const creditTotal = entry.lines.reduce((total, line) => total + lineAmount(line.credit), 0);
+          const statusLabel = entry.status === "Rascunho" ? "Rascunho" : entry.reversalOf ? "Estorno" : entry.reversedBy ? "Estornado" : "Contabilizado";
+          return <article className="journal-content-entry" key={entry.id}>
+            <div className="journal-content-entry-heading">
+              <div><span className="account-code">{entry.documentNumber}</span><h3>{entry.description || "Sem descrição"}</h3><p>{formatDate(entry.date)}{entry.sourceDocument ? ` · ${entry.sourceDocument}` : ""}{entry.reference ? ` · Ref. ${entry.reference}` : ""}</p></div>
+              <span className={entry.status === "Rascunho" ? "draft-status" : "category-status status-active"}>{statusLabel}</span>
+            </div>
+            <div className="table-scroll">
+              <table className="data-table journal-content-table">
+                <thead><tr><th>CONTA</th><th>DESCRIÇÃO</th><th>CENTRO DE CUSTO</th><th>CONTRAPARTE</th><th className="amount-cell">DÉBITO</th><th className="amount-cell">CRÉDITO</th></tr></thead>
+                <tbody>{entry.lines.map((line) => {
+                  const account = journalAccounts.find((item) => item.code === line.accountCode);
+                  return <tr key={line.id}>
+                    <td><span className="account-code">{line.accountCode || "—"}</span><small className="journal-management-description">{account?.name ?? "Conta não identificada"}</small></td>
+                    <td>{line.description || "—"}</td>
+                    <td>{line.costCenter || "—"}</td>
+                    <td>{line.counterparty || "—"}</td>
+                    <td className="amount-cell amount">{currencyExact(lineAmount(line.debit))}</td>
+                    <td className="amount-cell amount">{currencyExact(lineAmount(line.credit))}</td>
+                  </tr>;
+                })}</tbody>
+                <tfoot><tr><th colSpan={4}>Totais</th><th className="amount-cell">{currencyExact(debitTotal)}</th><th className="amount-cell">{currencyExact(creditTotal)}</th></tr></tfoot>
+              </table>
+            </div>
+            {(entry.attachmentName || entry.sourceDocument) && <p className="journal-content-reference">{entry.attachmentName ? `Anexo: ${entry.attachmentName}` : `Documento: ${entry.sourceDocument}`}</p>}
+          </article>;
+        })}
+      </div>}
+      <div className="account-footnote">Histórico ordenado do mais recente para o mais antigo. Os rascunhos são apresentados separadamente dos lançamentos contabilizados.</div>
+    </FinanceDrawer>}
     {modalOpen && <JournalConfigModal diaries={diaries} diary={editingDiary} onClose={() => { setModalOpen(false); setEditingDiary(null); }} onSave={saveDiary} />}
   </>;
 }
 
-function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, onSaveJournal, onReverseJournal, onSaveDiary, onToggleDiary }: { userId: string; teamId?: string; journalEntries: JournalEntry[]; diaries: AccountingJournal[]; accounting: AppSettings["accounting"]; onSaveJournal: (entry: JournalEntryPayload, draftId?: string) => string | null; onReverseJournal: (entryId: string) => string | null; onSaveDiary: (journal: AccountingJournalPayload, diaryId?: string) => void; onToggleDiary: (diaryId: string) => void }) {
+function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, view, onViewChange, onSaveJournal, onReverseJournal, onSaveDiary, onToggleDiary }: { userId: string; teamId?: string; journalEntries: JournalEntry[]; diaries: AccountingJournal[]; accounting: AppSettings["accounting"]; view: AccountingView; onViewChange: (view: AccountingView) => void; onSaveJournal: (entry: JournalEntryPayload, draftId?: string) => string | null; onReverseJournal: (entryId: string) => string | null; onSaveDiary: (journal: AccountingJournalPayload, diaryId?: string) => void; onToggleDiary: (diaryId: string) => void }) {
   const journalAccounts = useContext(LedgerAccountsContext);
-  const [view, setView] = useState<"accounts" | "trial-balance" | "journals">("accounts");
   const [expandedClasses, setExpandedClasses] = useState<Set<string>>(new Set());
   const [accountSearch, setAccountSearch] = useState("");
   const [journalSearch, setJournalSearch] = useState("");
@@ -1825,14 +2307,13 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, o
   };
   const changeView = (nextView: "accounts" | "trial-balance" | "journals") => {
     setHistoryOpen(false);
-    setView(nextView);
+    onViewChange(nextView);
   };
   const toggleHistory = () => {
     if (historyOpen) {
       setHistoryOpen(false);
       return;
     }
-    setView("accounts");
     setHistoryOpen(true);
   };
   const formatDate = (date: string) => date ? date.split("-").reverse().join("/") : "—";
@@ -1845,7 +2326,10 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, o
   return <>
     <div className="accounting-page-head">
       <SectionTitle eyebrow="PGC ANGOLANO" title="Contabilidade" description="Plano Geral de Contabilidade, diários e consultas contabilísticas.">
-        <button className="button button-primary" onClick={openNewEntry}><Icon name="plus" size={17} /> Lançamento manual</button>
+        <div className="accounting-page-actions">
+          <button className="button button-primary" onClick={openNewEntry}><Icon name="plus" size={17} /> Novo lançamento</button>
+          <button className="text-button accounting-history-link" type="button" aria-expanded={historyOpen} aria-controls="journal-history-panel" onClick={toggleHistory}><Icon name="receipt" size={14} /> {historyOpen ? "Fechar histórico" : "Ver histórico geral"}</button>
+        </div>
       </SectionTitle>
       <div className="accounting-toolbar">
         <div className="accounting-tabs" role="tablist" aria-label="Vistas da contabilidade">
@@ -1853,14 +2337,7 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, o
           <button type="button" role="tab" aria-selected={view === "journals"} onClick={() => changeView("journals")}><Icon name="receipt" size={15} /> Diários</button>
           <button type="button" role="tab" aria-selected={view === "trial-balance"} onClick={() => changeView("trial-balance")}><Icon name="chart" size={15} /> Balancete</button>
         </div>
-        <button className="button button-outline button-small accounting-history-button" type="button" aria-expanded={historyOpen} onClick={toggleHistory}><Icon name="receipt" size={14} /> {historyOpen ? "Fechar histórico" : "Histórico"}</button>
       </div>
-      <div className="category-guidance"><span className="guidance-icon"><Icon name="check" size={15} /></span><span><strong>Fluxos sincronizados</strong> — movimentos em caixa/banco lançados aqui também atualizam a Tesouraria; documentos e liquidações de clientes/fornecedores devem ser registados em Financeiro.</span></div>
-      {view !== "journals" && <div className="accounting-summary-strip">
-        <div><span>Plano de contas</span><strong>{accountClasses.length} classes</strong><small>PGC Angola · base do Decreto n.º 82/01</small></div>
-        <div><span>Lançamentos contabilizados</span><strong>{postedEntries.length} lançamentos</strong><small>Débitos {journalsBalanced ? "=" : "≠"} Créditos · {currency(totalDebits)} / {currency(totalCredits)}</small></div>
-        <div><span>Diários utilizados</span><strong>{new Set(postedEntries.map((entry) => entry.journal)).size} diários</strong><small>Movimentos contabilizados</small></div>
-      </div>}
     </div>
     <div className={`accounting-workspace${historyOpen ? " history-open" : ""}`}>
     {view === "journals" ? <JournalManagement diaries={diaries} entries={journalEntries} onSaveDiary={onSaveDiary} onToggleDiary={onToggleDiary} /> : view === "accounts" ? <section className="panel accounts-panel">
@@ -1882,12 +2359,12 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, o
       <div className="table-scroll"><table className="data-table trial-balance-table"><thead><tr><th>CÓDIGO</th><th>DESIGNAÇÃO</th><th className="amount-cell">DÉBITOS</th><th className="amount-cell">CRÉDITOS</th><th className="amount-cell">SALDO DEVEDOR</th><th className="amount-cell">SALDO CREDOR</th></tr></thead><tbody>{trialRows.map((account) => <tr key={account.code}><td><span className="account-code">{account.code}</span></td><td><strong className="account-title">{account.name}</strong></td><td className="amount-cell amount">{currencyExact(account.debit)}</td><td className="amount-cell amount">{currencyExact(account.credit)}</td><td className="amount-cell amount">{account.debitBalance ? currencyExact(account.debitBalance) : "—"}</td><td className="amount-cell amount">{account.creditBalance ? currencyExact(account.creditBalance) : "—"}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>Totais</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.debit, 0))}</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.credit, 0))}</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.debitBalance, 0))}</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.creditBalance, 0))}</th></tr></tfoot></table></div>
       <div className="account-footnote">Os totais de débitos e créditos devem coincidir. Este balancete é demonstrativo e não constitui uma declaração contabilística oficial.</div>
     </section>}
-    <section className="panel journal-history-panel">
-      <div className="panel-heading"><div><h2>Histórico de lançamentos</h2><p>{journalEntries.length} lançamentos · Rascunhos não alteram saldos</p></div><button className="button button-outline button-small" onClick={openNewEntry}><Icon name="plus" size={14} /> Novo lançamento</button></div>
+    <section className="panel journal-history-panel" id="journal-history-panel">
+      <div className="panel-heading"><div><h2>Histórico de lançamentos</h2><p>{journalEntries.length} lançamentos · Rascunhos não alteram saldos</p></div></div>
       <div className="journal-history-toolbar">
         <span>{visibleJournalEntries.length} de {journalEntries.length} lançamentos</span>
         <label className="journal-history-search"><Icon name="search" size={15} /><input type="search" placeholder="Pesquisar número, descrição ou diário..." value={journalSearch} onChange={(event) => setJournalSearch(event.target.value)} /></label>
-        <label className="journal-history-status">Estado<select value={journalStatusFilter} onChange={(event) => setJournalStatusFilter(event.target.value as "Todos" | "Rascunho" | "Contabilizado")}><option>Todos</option><option>Rascunho</option><option>Contabilizado</option></select></label>
+        <div className="journal-history-status"><span>Estado</span><SearchableSelect value={journalStatusFilter} onChange={(value) => setJournalStatusFilter(value as "Todos" | "Rascunho" | "Contabilizado")} ariaLabel="Filtrar histórico por estado" options={["Todos", "Rascunho", "Contabilizado"]} /></div>
         {visibleJournalEntries.length > 0 && (journalSearch || journalStatusFilter !== "Todos") && <button className="text-button" type="button" onClick={() => { setJournalSearch(""); setJournalStatusFilter("Todos"); }}>Limpar filtros</button>}
       </div>
       <div className="table-scroll"><table className="data-table journal-history-table"><thead><tr><th>NÚMERO</th><th>DATA</th><th>DESCRIÇÃO</th><th>DIÁRIO</th><th className="amount-cell">DÉBITOS</th><th className="amount-cell">CRÉDITOS</th><th>ESTADO</th><th>AÇÕES</th></tr></thead><tbody>{visibleJournalEntries.map((entry) => {
@@ -1920,6 +2397,7 @@ type FinanceAccountDraft = {
 };
 
 function FinanceAccountModal({ account, onClose, onSave }: { account: FinanceAccount | null; onClose: () => void; onSave: (account: FinanceAccountDraft, accountId?: string) => string | null }) {
+  useEscapeKey(onClose);
   const journalAccounts = useContext(LedgerAccountsContext);
   const [name, setName] = useState(account?.name ?? "");
   const [kind, setKind] = useState<"Banco" | "Caixa">(account?.kind ?? "Banco");
@@ -1961,7 +2439,7 @@ function FinanceAccountModal({ account, onClose, onSave }: { account: FinanceAcc
   return <div className="modal-backdrop finance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal finance-modal finance-account-modal" role="dialog" aria-modal="true" aria-labelledby="finance-account-title">
     <div className="modal-header"><div><span className="eyebrow">TESOURARIA · CONTAS</span><h2 id="finance-account-title">{account ? "Editar conta financeira" : "Adicionar conta financeira"}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
     <form onSubmit={submit}>
-      <div className="finance-form-grid"><label className="form-label">Tipo<select value={kind} onChange={(event) => { const nextKind = event.target.value as "Banco" | "Caixa"; setKind(nextKind); setLedgerAccountCode(nextKind === "Caixa" ? "4.2" : "4.1"); setError(""); }}><option>Banco</option><option>Caixa</option></select></label><label className="form-label">Moeda<input value="AOA" readOnly /></label></div>
+      <div className="finance-form-grid"><label className="form-label">Tipo<SearchableSelect className="finance-modern-select" value={kind} onChange={(value) => { const nextKind = value as "Banco" | "Caixa"; setKind(nextKind); setLedgerAccountCode(nextKind === "Caixa" ? "4.2" : "4.1"); setError(""); }} ariaLabel="Tipo de conta financeira" options={["Banco", "Caixa"]} /></label><label className="form-label">Moeda<input value="AOA" readOnly /></label></div>
       <div className="finance-form-grid finance-account-details-grid">
         <label className="form-label">Nome da conta<input value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Ex.: Conta empresarial BFA" /></label>
         {kind === "Banco" && <>
@@ -1972,9 +2450,9 @@ function FinanceAccountModal({ account, onClose, onSave }: { account: FinanceAcc
       </div>
       <div className="finance-form-grid finance-account-settings-grid">
         <label className="form-label">Conta contabilística · PGC<SearchableSelect value={ledgerAccountCode} onChange={(next) => { setLedgerAccountCode(next); setError(""); }} ariaLabel="Conta contabilística PGC" options={journalAccounts.filter((item) => item.classCode === "4" && item.active && item.postingAllowed).map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
-        <label className="form-label">Estado<select value={active ? "Ativa" : "Inativa"} onChange={(event) => setActive(event.target.value === "Ativa")}><option>Ativa</option><option>Inativa</option></select></label>
+        <label className="form-label">Estado<SearchableSelect className="finance-modern-select" value={active ? "Ativa" : "Inativa"} onChange={(value) => setActive(value === "Ativa")} ariaLabel="Estado da conta financeira" options={["Ativa", "Inativa"]} /></label>
       </div>
-      {account ? <div className="finance-opening-readonly">Saldo contabilístico atual <strong>{currency(account.balance)}</strong><small>O saldo é alterado por movimentos; não pode ser editado diretamente.</small></div> : <><div className="finance-form-grid"><label className="form-label">Saldo inicial (AOA)<input inputMode="decimal" value={openingBalance} onChange={(event) => { setOpeningBalance(event.target.value); setError(""); }} placeholder="0,00" /></label><label className="form-label">Data do saldo inicial<input type="date" value={openingDate} onChange={(event) => { setOpeningDate(event.target.value); setError(""); }} /></label></div><label className="form-label finance-account-counterpart">Conta de contrapartida do saldo inicial<SearchableSelect value={openingCounterAccountCode} onChange={(next) => { setOpeningCounterAccountCode(next); setError(""); }} ariaLabel="Conta de contrapartida do saldo inicial" options={journalAccounts.filter((item) => item.active && item.postingAllowed && item.code !== ledgerAccountCode && item.classCode !== "4" && item.classCode !== "6" && item.classCode !== "7").map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /><small className="field-hint">O saldo inicial gera um lançamento equilibrado entre a conta financeira e esta contrapartida.</small></label></>}
+      {account ? <div className="finance-opening-readonly">Saldo contabilístico atual <strong>{currency(account.balance)}</strong><small>O saldo é alterado por movimentos; não pode ser editado diretamente.</small></div> : <><div className="finance-form-grid"><label className="form-label">Saldo inicial (AOA)<input inputMode="decimal" value={openingBalance} onChange={(event) => { setOpeningBalance(event.target.value); setError(""); }} placeholder="0,00" /></label><label className="form-label">Data do saldo inicial<FinanceDatePicker value={openingDate} onChange={(value) => { setOpeningDate(value); setError(""); }} ariaLabel="Data do saldo inicial" /></label></div><label className="form-label finance-account-counterpart">Conta de contrapartida do saldo inicial<SearchableSelect value={openingCounterAccountCode} onChange={(next) => { setOpeningCounterAccountCode(next); setError(""); }} ariaLabel="Conta de contrapartida do saldo inicial" options={journalAccounts.filter((item) => item.active && item.postingAllowed && item.code !== ledgerAccountCode && item.classCode !== "4" && item.classCode !== "6" && item.classCode !== "7").map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /><small className="field-hint">O saldo inicial gera um lançamento equilibrado entre a conta financeira e esta contrapartida.</small></label></>}
       {error && <div className="form-error" role="alert">{error}</div>}
       <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> {account ? "Guardar alterações" : "Guardar conta"}</button></div>
     </form>
@@ -1982,6 +2460,7 @@ function FinanceAccountModal({ account, onClose, onSave }: { account: FinanceAcc
 }
 
 function FinanceTransferModal({ accounts, onClose, onTransfer }: { accounts: FinanceAccount[]; onClose: () => void; onTransfer: (sourceId: string, destinationId: string, amount: number, description: string, date: string, operationId: string) => string | null }) {
+  useEscapeKey(onClose);
   const [sourceId, setSourceId] = useState(accounts[0]?.id ?? "");
   const [destinationId, setDestinationId] = useState(accounts[1]?.id ?? "");
   const [amount, setAmount] = useState("");
@@ -2012,7 +2491,7 @@ function FinanceTransferModal({ accounts, onClose, onTransfer }: { accounts: Fin
       <label className="form-label finance-transfer-source">Conta de origem<SearchableSelect value={sourceId} onChange={(next) => { setSourceId(next); setError(""); }} ariaLabel="Conta de origem" options={accounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
       <label className="form-label finance-transfer-destination">Conta de destino<SearchableSelect value={destinationId} onChange={(next) => { setDestinationId(next); setError(""); }} ariaLabel="Conta de destino" options={accounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
       <label className="form-label finance-transfer-amount">Valor da transferência (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label>
-      <label className="form-label finance-transfer-date">Data<input type="date" value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} /></label>
+      <label className="form-label finance-transfer-date">Data<FinanceDatePicker value={date} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data da transferência" /></label>
       <label className="form-label finance-transfer-description">Descrição<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} /></label>
       {parsedAmount !== null && parsedAmount > 0 && <div className="finance-transfer-preview"><span>Saída de {source?.name ?? "origem"} <strong className="expense-amount">− {currencyExact(parsedAmount)}</strong></span><span>Entrada em {destination?.name ?? "destino"} <strong className="income-amount">+ {currencyExact(parsedAmount)}</strong></span></div>}
       <p className="finance-modal-note">A transferência gera movimentos emparelhados e um lançamento entre contas. Não representa receita ou despesa.</p>
@@ -2023,6 +2502,7 @@ function FinanceTransferModal({ accounts, onClose, onTransfer }: { accounts: Fin
 }
 
 function FinanceSettlementModal({ due, accounts, onClose, onSettle }: { due: FinanceDue; accounts: FinanceAccount[]; onClose: () => void; onSettle: (dueId: string, accountId: string, amount: number, date: string, operationId: string) => string | null }) {
+  useEscapeKey(onClose);
   const activeAccounts = accounts.filter((account) => account.active);
   const [accountId, setAccountId] = useState(activeAccounts[0]?.id ?? "");
   const remaining = Math.max(due.amount - due.paidAmount, 0);
@@ -2049,7 +2529,7 @@ function FinanceSettlementModal({ due, accounts, onClose, onSettle }: { due: Fin
     <div className="finance-settlement-summary"><strong>{due.title} · {due.documentNumber}</strong><span>Referência interna · {due.internalNumber ?? "—"}</span><span>{due.counterparty} · Vencimento {due.dueDate.split("-").reverse().join("/")}</span><span>Valor original {currencyExact(due.amount)} · Já liquidado {currencyExact(due.paidAmount)}</span><b className={isPayable ? "expense-amount" : "income-amount"}>Pendente {currencyExact(remaining)}</b></div>
     <form onSubmit={submit}>
       <label className="form-label finance-settlement-amount">Valor a {isPayable ? "pagar" : "receber"} (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label>
-      <label className="form-label finance-settlement-date">Data do movimento<input type="date" value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} /></label>
+      <label className="form-label finance-settlement-date">Data do movimento<FinanceDatePicker value={date} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data do movimento" /></label>
       <label className="form-label finance-settlement-account">Conta {isPayable ? "de saída" : "de entrada"}<SearchableSelect value={accountId} onChange={(next) => { setAccountId(next); setError(""); }} ariaLabel="Conta do movimento" options={activeAccounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
       <p className="finance-modal-note">A liquidação regista apenas o movimento financeiro e baixa a conta de {isPayable ? "fornecedores" : "clientes"}; não reconhece novamente o gasto ou rendimento.</p>
       {error && <div className="form-error" role="alert">{error}</div>}
@@ -2070,6 +2550,7 @@ type FinanceDueDraft = {
 };
 
 function FinanceDueModal({ direction, contacts, initialCounterparty = "", onClose, onSave }: { direction: "A pagar" | "A receber"; contacts: Contact[]; initialCounterparty?: string; onClose: () => void; onSave: (due: FinanceDueDraft, operationId: string) => string | null }) {
+  useEscapeKey(onClose);
   const journalAccounts = useContext(LedgerAccountsContext);
   const [title, setTitle] = useState("");
   const [documentNumber, setDocumentNumber] = useState("");
@@ -2103,7 +2584,7 @@ function FinanceDueModal({ direction, contacts, initialCounterparty = "", onClos
       <div className="finance-form-grid"><label className="form-label">Número do documento de origem *<input value={documentNumber} onChange={(event) => { setDocumentNumber(event.target.value); setError(""); }} placeholder={isReceivable ? "Ex.: FT 2026-001" : "Ex.: FR 001/2026"} /><small className="field-hint">A referência interna será gerada automaticamente ao registar.</small></label><label className="form-label">Valor total (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label></div>
       <label className="form-label finance-due-title">Descrição<input value={title} onChange={(event) => { setTitle(event.target.value); setError(""); }} placeholder={isReceivable ? "Ex.: Prestação de serviços" : "Ex.: Compra de mercadorias"} /></label>
       <label className="form-label finance-due-counterparty">{isReceivable ? "Cliente" : "Fornecedor"}<input list={counterpartyListId} value={counterparty} onChange={(event) => { setCounterparty(event.target.value); setError(""); }} placeholder={isReceivable ? "Pesquisar ou indicar cliente" : "Pesquisar ou indicar fornecedor"} /><datalist id={counterpartyListId}>{eligibleContacts.map((contact) => <option value={contact.name} key={contact.id} />)}</datalist></label>
-      <div className="finance-form-grid"><label className="form-label">Data de emissão<input type="date" value={issueDate} onChange={(event) => { setIssueDate(event.target.value); setError(""); }} /></label><label className="form-label">Data de vencimento<input type="date" value={dueDate} onChange={(event) => { setDueDate(event.target.value); setError(""); }} /></label></div>
+      <div className="finance-form-grid"><label className="form-label">Data de emissão<FinanceDatePicker value={issueDate} onChange={(value) => { setIssueDate(value); setError(""); }} ariaLabel="Data de emissão" /></label><label className="form-label">Data de vencimento<FinanceDatePicker value={dueDate} onChange={(value) => { setDueDate(value); setError(""); }} ariaLabel="Data de vencimento" /></label></div>
       <label className="form-label finance-due-account">Conta contabilística de {isReceivable ? "rendimento" : "gasto"}<SearchableSelect value={counterAccountCode} onChange={(next) => { setCounterAccountCode(next); setError(""); }} ariaLabel="Conta contabilística" options={validCounterAccounts.map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))} /></label>
       <p className="finance-modal-note">O documento origina um lançamento equilibrado agora. Os pagamentos ou recebimentos posteriores apenas liquidam o saldo em aberto.</p>
       {error && <div className="form-error" role="alert">{error}</div>}
@@ -2113,6 +2594,7 @@ function FinanceDueModal({ direction, contacts, initialCounterparty = "", onClos
 }
 
 function FinanceDirectMovementModal({ account, direction, onClose, onSave }: { account: FinanceAccount; direction: "Entrada" | "Saída"; onClose: () => void; onSave: (movement: { date: string; description: string; reference: string; amount: number; counterAccountCode: string }, operationId: string) => string | null }) {
+  useEscapeKey(onClose);
   const journalAccounts = useContext(LedgerAccountsContext);
   const [date, setDate] = useState(getLocalDateString());
   const [description, setDescription] = useState("");
@@ -2137,7 +2619,7 @@ function FinanceDirectMovementModal({ account, direction, onClose, onSave }: { a
     <div className="modal-header"><div><span className="eyebrow">TESOURARIA · {isInflow ? "ENTRADA" : "SAÍDA"}</span><h2 id="finance-movement-title">Registar {isInflow ? "entrada" : "saída"} · {account.name}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
     <form onSubmit={submit}>
       <label className="form-label finance-direct-description">Descrição<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Ex.: Comissão bancária" /></label>
-      <div className="finance-form-grid"><label className="form-label">Valor (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label><label className="form-label">Data<input type="date" value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} /></label></div>
+      <div className="finance-form-grid"><label className="form-label">Valor (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label><label className="form-label">Data<FinanceDatePicker value={date} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data do movimento" /></label></div>
       <label className="form-label finance-direct-reference">Documento / referência (opcional)<input value={reference} onChange={(event) => { setReference(event.target.value); setError(""); }} placeholder="Ex.: comprovativo ou extrato" /></label>
       <label className="form-label finance-direct-account">Conta de contrapartida · PGC<SearchableSelect value={counterAccountCode} onChange={(next) => { setCounterAccountCode(next); setError(""); }} ariaLabel="Conta de contrapartida PGC" options={accounts.map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
       <p className="finance-modal-note">O movimento atualiza o saldo e cria um lançamento equilibrado. Use a liquidação para clientes/fornecedores e «Transferir» para movimentos entre contas.</p>
@@ -2148,9 +2630,10 @@ function FinanceDirectMovementModal({ account, direction, onClose, onSave }: { a
 }
 
 function FinanceDrawer({ className, label, onClose, children }: { className: string; label: string; onClose: () => void; children: ReactNode }) {
-  return <div className="finance-drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  useEscapeKey(onClose);
+  return typeof document === "undefined" ? null : createPortal(<div className="finance-drawer-backdrop dashboard-aurora" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <aside className={`finance-drawer ${className}`} role="dialog" aria-modal="true" aria-label={label}>{children}</aside>
-  </div>;
+  </div>, document.body);
 }
 
 function FinanceMovementsDrawer({ accounts, movements, journalEntries, initialAccountId, onClose }: { accounts: FinanceAccount[]; movements: FinanceMovement[]; journalEntries: JournalEntry[]; initialAccountId: string | null; onClose: () => void }) {
@@ -2191,9 +2674,9 @@ function FinanceMovementsDrawer({ accounts, movements, journalEntries, initialAc
     <div className="finance-movement-filters">
       <label className="form-label">Conta<SearchableSelect value={accountFilter} onChange={setAccountFilter} ariaLabel="Filtrar movimentos por conta" options={[{ value: "all", label: "Todas as contas" }, ...accounts.map((account) => ({ value: account.id, label: `${account.name}${account.active ? "" : " (inativa)"}` }))]} /></label>
       <div className="form-label">Período<PeriodSelect value={period} options={financePeriodOptions} onChange={setPeriod} ariaLabel="Período dos movimentos" /></div>
-      <label className="form-label">Tipo<select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>Todos</option><option>Entrada</option><option>Saída</option><option>Transferência</option><option>Pagamento</option><option>Recebimento</option><option>Saldo inicial</option></select></label>
+      <label className="form-label">Tipo<SearchableSelect className="finance-modern-select" value={typeFilter} onChange={setTypeFilter} ariaLabel="Tipo de movimento" options={["Todos", "Entrada", "Saída", "Transferência", "Pagamento", "Recebimento", "Saldo inicial"]} /></label>
       <label className="form-label">Categoria<SearchableSelect value={categoryFilter} onChange={setCategoryFilter} ariaLabel="Filtrar movimentos por categoria" options={["Todas", ...categories]} /></label>
-      <label className="form-label">Estado<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>Todos</option><option>Reconciliado</option><option>Pendente de reconciliação</option></select></label>
+      <label className="form-label">Estado<SearchableSelect className="finance-modern-select" value={statusFilter} onChange={setStatusFilter} ariaLabel="Estado de reconciliação" options={["Todos", "Reconciliado", "Pendente de reconciliação"]} /></label>
       <label className="form-label finance-movement-search">Pesquisar<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Descrição ou referência..." /></label>
     </div>
     <div className="table-scroll"><table className="data-table finance-movements-table"><thead><tr><th>DATA</th><th>MOVIMENTO</th><th>CONTA</th><th>TIPO</th><th>ESTADO</th><th className="amount-cell">VALOR</th></tr></thead><tbody>{visibleMovements.map((movement) => <tr key={movement.id}><td>{movement.date.split("-").reverse().join("/")}</td><td><button className="finance-movement-link" onClick={() => setSelectedMovementId((current) => current === movement.id ? null : movement.id)}>{movement.description}</button></td><td>{accountNames.get(movement.accountId) ?? "Conta removida"}</td><td>{movement.type}</td><td><span className={`reconciliation-status ${movement.reconciled ? "is-reconciled" : ""}`}>{movement.reconciled ? "Reconciliado" : "Pendente"}</span></td><td className={`amount-cell amount ${movement.direction === "Entrada" ? "income-amount" : "expense-amount"}`}>{movement.direction === "Entrada" ? "+" : "−"} {currencyExact(movement.amount)}</td></tr>)}</tbody></table>{visibleMovements.length === 0 && <div className="empty-report">Nenhum movimento corresponde aos filtros.</div>}</div>
@@ -2201,8 +2684,6 @@ function FinanceMovementsDrawer({ accounts, movements, journalEntries, initialAc
     <div className="account-footnote">Os movimentos incluem dados demonstrativos e operações registadas nesta sessão.</div>
   </FinanceDrawer>;
 }
-
-type FinanceView = "overview" | "accounts" | "receivable" | "payable";
 
 function FinanceDueDrawer({ due, accounts, movements, journalEntries, onClose, onSettle }: {
   due: FinanceDue;
@@ -2235,12 +2716,14 @@ function FinanceDueDrawer({ due, accounts, movements, journalEntries, onClose, o
   </FinanceDrawer>;
 }
 
-function FinancePage({ accounts, dues, movements, journalEntries, contacts, onAddAccount, onEditAccount, onToggleAccount, onTransfer, onSettleDue, onCreateDue, onDirectMovement }: {
+function FinancePage({ accounts, dues, movements, journalEntries, contacts, view, onViewChange, onAddAccount, onEditAccount, onToggleAccount, onTransfer, onSettleDue, onCreateDue, onDirectMovement }: {
   accounts: FinanceAccount[];
   dues: FinanceDue[];
   movements: FinanceMovement[];
   journalEntries: JournalEntry[];
   contacts: Contact[];
+  view: FinanceView;
+  onViewChange: (view: FinanceView) => void;
   onAddAccount: (account: FinanceAccountDraft) => string | null;
   onEditAccount: (accountId: string, account: FinanceAccountDraft) => string | null;
   onToggleAccount: (accountId: string) => void;
@@ -2249,11 +2732,11 @@ function FinancePage({ accounts, dues, movements, journalEntries, contacts, onAd
   onCreateDue: (due: FinanceDueDraft, operationId: string) => string | null;
   onDirectMovement: (accountId: string, direction: "Entrada" | "Saída", movement: { date: string; description: string; reference: string; amount: number; counterAccountCode: string }, operationId: string) => string | null;
 }) {
-  const [view, setView] = useState<FinanceView>("overview");
   const [period, setPeriod] = useState("Este mês");
   const [dueFilter, setDueFilter] = useState<"Todos" | "A pagar" | "A receber">("Todos");
   const [dueSearch, setDueSearch] = useState("");
   const [dueStatusFilter, setDueStatusFilter] = useState<"Todos" | "Pendente" | "Parcialmente pago" | "Liquidado">("Todos");
+  const [accountActionsId, setAccountActionsId] = useState<string | null>(null);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [accountToEdit, setAccountToEdit] = useState<FinanceAccount | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -2274,6 +2757,23 @@ function FinancePage({ accounts, dues, movements, journalEntries, contacts, onAd
   useEffect(() => {
     settlementOpenRef.current = settlingDue !== null;
   }, [settlingDue]);
+
+  useEffect(() => {
+    if (!accountActionsId) return;
+    const closeAccountActions = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Element && !target.closest(".overview-bank-actions")) setAccountActionsId(null);
+    };
+    const closeAccountActionsOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountActionsId(null);
+    };
+    document.addEventListener("mousedown", closeAccountActions);
+    document.addEventListener("keydown", closeAccountActionsOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeAccountActions);
+      document.removeEventListener("keydown", closeAccountActionsOnEscape);
+    };
+  }, [accountActionsId]);
 
   useEffect(() => {
     if (!drawersOpen) return;
@@ -2351,7 +2851,7 @@ function FinancePage({ accounts, dues, movements, journalEntries, contacts, onAd
       <div className="panel-heading"><div><h2>{direction === "A receber" ? "Contas a receber" : "Contas a pagar"}</h2><p>{items.length} de {allItems.length} documentos · Saldo pendente {currency(direction === "A receber" ? receivableTotal : payableTotal)}</p></div><button className="button button-primary button-small" onClick={() => setDueDirection(direction)}><Icon name="plus" size={14} /> {direction === "A receber" ? "Registar valor a receber" : "Registar obrigação"}</button></div>
       <div className="finance-documents-toolbar">
         <label className="finance-document-search"><Icon name="search" size={15} /><input type="search" placeholder="Pesquisar documento ou entidade..." value={dueSearch} onChange={(event) => setDueSearch(event.target.value)} /></label>
-        <label className="finance-document-status">Estado<select value={dueStatusFilter} onChange={(event) => setDueStatusFilter(event.target.value as "Todos" | "Pendente" | "Parcialmente pago" | "Liquidado")}><option>Todos</option><option>Pendente</option><option>Parcialmente pago</option><option>Liquidado</option></select></label>
+        <label className="finance-document-status">Estado<SearchableSelect className="finance-modern-select" value={dueStatusFilter} onChange={(value) => setDueStatusFilter(value as "Todos" | "Pendente" | "Parcialmente pago" | "Liquidado")} ariaLabel="Estado dos documentos" options={["Todos", "Pendente", "Parcialmente pago", "Liquidado"]} /></label>
         {items.length > 0 && (dueSearch || dueStatusFilter !== "Todos") && <button className="text-button" type="button" onClick={() => { setDueSearch(""); setDueStatusFilter("Todos"); }}>Limpar filtros</button>}
       </div>
       <div className="table-scroll"><table className="data-table finance-documents-table"><thead><tr><th>DOCUMENTO</th><th>{direction === "A receber" ? "CLIENTE" : "FORNECEDOR"}</th><th>EMISSÃO</th><th>VENCIMENTO</th><th className="amount-cell">VALOR</th><th className="amount-cell">LIQUIDADO</th><th className="amount-cell">PENDENTE</th><th>ESTADO</th><th>AÇÕES</th></tr></thead><tbody>{items.map((due) => {
@@ -2367,18 +2867,27 @@ function FinancePage({ accounts, dues, movements, journalEntries, contacts, onAd
       <div className="account-footnote">Os documentos iniciais são mockados e representam saldos já reconhecidos. Novos documentos criam o lançamento de origem; liquidações parciais apenas baixam clientes/fornecedores.</div>
     </section>;
   };
-  const renderAccountList = (compact = false) => <section className="panel account-list">
+  const renderAccountList = (compact = false) => <section className={`panel account-list${compact ? " account-list-compact" : ""}`}>
     <div className="panel-heading"><div><h2>Caixa e bancos</h2><p>{activeAccounts.length} contas ativas · {accounts.length} registadas</p></div><button className="text-button" onClick={() => setMovementsAccountId("all")}>Ver movimentos <span>→</span></button></div>
     {accounts.filter((account) => !compact || account.active).map((account) => <div className={`bank-row ${!account.active ? "bank-row-inactive" : ""}`} key={account.id}>
       <div className={`bank-logo ${account.tone}`}>{account.icon}</div>
       <div className="bank-description"><strong>{account.name}</strong><span>{account.detail} · PGC {account.ledgerAccountCode}</span></div>
       <div className="bank-balance"><strong>{currency(account.balance)}</strong><span>Saldo contabilístico</span></div>
-      <div className="bank-row-actions">
+      {compact ? <div className="bank-row-actions overview-bank-actions">
+        <button className="category-toggle overview-bank-action" type="button" aria-label={`Registar entrada em ${account.name}`} onClick={() => { setAccountActionsId(null); setDirectMovement({ account, direction: "Entrada" }); }}><span aria-hidden="true">+</span>Entrada</button>
+        <button className="category-toggle overview-bank-action" type="button" aria-label={`Registar saída de ${account.name}`} onClick={() => { setAccountActionsId(null); setDirectMovement({ account, direction: "Saída" }); }}><span aria-hidden="true">−</span>Saída</button>
+        <button className="category-toggle overview-bank-action overview-bank-movements" type="button" onClick={() => { setAccountActionsId(null); setMovementsAccountId(account.id); }}><Icon name="receipt" size={13} />Movimentos</button>
+        <button className="category-toggle overview-bank-more" type="button" aria-label={`Mais ações para ${account.name}`} aria-haspopup="menu" aria-expanded={accountActionsId === account.id} onClick={() => setAccountActionsId((current) => current === account.id ? null : account.id)}><Icon name="more" size={16} /></button>
+        {accountActionsId === account.id && <div className="overview-bank-menu" role="menu" aria-label={`Ações para ${account.name}`}>
+          <button type="button" role="menuitem" onClick={() => { setAccountActionsId(null); setAccountToEdit(account); }}>Editar conta</button>
+          <button type="button" role="menuitem" onClick={() => { setAccountActionsId(null); onToggleAccount(account.id); }}>{account.active ? "Desativar conta" : "Ativar conta"}</button>
+        </div>}
+      </div> : <div className="bank-row-actions">
         <button className="category-toggle" onClick={() => setMovementsAccountId(account.id)}>Movimentos</button>
         {account.active && <><button className="category-toggle" onClick={() => setDirectMovement({ account, direction: "Entrada" })}>Entrada</button><button className="category-toggle" onClick={() => setDirectMovement({ account, direction: "Saída" })}>Saída</button></>}
         <button className="category-toggle" onClick={() => setAccountToEdit(account)}>Editar</button>
         <button className="category-toggle" onClick={() => onToggleAccount(account.id)}>{account.active ? "Desativar" : "Ativar"}</button>
-      </div>
+      </div>}
     </div>)}
     {!compact && <div className="finance-accounts-total"><span>Total disponível</span><strong>{currency(liquidBalance)}</strong><small>Valores demonstrativos · saldo disponível não é resultado contabilístico.</small></div>}
   </section>;
@@ -2386,14 +2895,14 @@ function FinancePage({ accounts, dues, movements, journalEntries, contacts, onAd
   return <>
     <SectionTitle eyebrow="TESOURARIA" title="Financeiro" description="Resumo, contas financeiras, recebimentos e pagamentos.">
       <button className="button button-outline" onClick={() => setTransferOpen(true)} disabled={activeAccounts.length < 2}><Icon name="arrows" size={16} /> Transferir</button>
-      {(view === "overview" || view === "accounts") ? <button className="button button-primary" onClick={() => setAddAccountOpen(true)}><Icon name="plus" size={17} /> Adicionar conta</button> : <button className="button button-primary" onClick={() => setDueDirection(view === "receivable" ? "A receber" : "A pagar")}><Icon name="plus" size={17} /> Novo documento</button>}
+      <button className="button button-primary" onClick={() => setAddAccountOpen(true)}><Icon name="plus" size={17} /> Adicionar conta</button>
     </SectionTitle>
     <nav className="finance-tabs" aria-label="Secções da tesouraria">{([
       ["overview", "Visão geral"],
       ["accounts", "Caixa e bancos"],
       ["receivable", "A receber"],
       ["payable", "A pagar"],
-    ] as const).map(([id, label]) => <button key={id} className={view === id ? "selected" : ""} onClick={() => setView(id)}>{label}</button>)}</nav>
+    ] as const).map(([id, label]) => <button key={id} className={view === id ? "selected" : ""} onClick={() => onViewChange(id)}>{label}</button>)}</nav>
     {view === "overview" && <>
       <div className="finance-summary-toolbar"><span>Indicadores da tesouraria</span><PeriodSelect variant="compact" value={period} options={financePeriodOptions} onChange={setPeriod} ariaLabel="Período do fluxo líquido" /></div>
       <div className="finance-overview finance-overview-four">
@@ -2403,10 +2912,18 @@ function FinancePage({ accounts, dues, movements, journalEntries, contacts, onAd
         <div className="finance-total secondary-total"><span>Fluxo líquido · {period.toLowerCase()}</span><strong className={netFlow >= 0 ? "income-amount" : "expense-amount"}>{netFlow >= 0 ? "+" : "−"} {currency(Math.abs(netFlow))}</strong><small>Entradas e saídas · transferências internas excluídas</small></div>
       </div>
       <div className="finance-accounting-note">O saldo disponível é dinheiro nas contas; não é o resultado contabilístico. O fluxo líquido considera os movimentos do período selecionado.</div>
-      <div className="finance-content-grid">{renderAccountList(true)}
-        <section className="panel due-panel"><div className="panel-heading"><div><h2>Próximos vencimentos</h2><p>{pendingDues.length} documentos pendentes</p></div><label className="due-filter"><Icon name="filter" size={14} /><select aria-label="Filtrar vencimentos" value={dueFilter} onChange={(event) => setDueFilter(event.target.value as "Todos" | "A pagar" | "A receber")}><option>Todos</option><option>A pagar</option><option>A receber</option></select></label></div>
-          {upcomingDues.map(renderDueCard)}{upcomingDues.length === 0 && <div className="empty-report">Não há vencimentos pendentes para este filtro.</div>}
-          <div className="finance-due-shortcuts"><button className="text-button" onClick={() => setView("receivable")}>Ver contas a receber →</button><button className="text-button" onClick={() => setView("payable")}>Ver contas a pagar →</button></div>
+      <div className="finance-content-grid finance-content-grid-overview">{renderAccountList(true)}
+        <section className="panel due-panel due-panel-overview"><div className="panel-heading"><div><h2>Próximos vencimentos</h2><p>{pendingDues.length} documentos pendentes</p></div><div className="due-filter"><SearchableSelect className="finance-modern-select finance-due-select" value={dueFilter} onChange={(value) => setDueFilter(value as "Todos" | "A pagar" | "A receber")} ariaLabel="Filtrar vencimentos" options={["Todos", "A pagar", "A receber"]} /></div></div>
+          {upcomingDues.map(renderDueCard)}
+          {upcomingDues.length === 0 ? <div className="due-empty-state">
+            <span className="due-empty-icon"><Icon name="calendar" size={25} /></span>
+            <strong>Sem vencimentos pendentes</strong>
+            <p>Não existem faturas ou pagamentos com vencimento para este período.</p>
+            <div className="due-empty-actions">
+              <button type="button" className="button button-outline" onClick={() => onViewChange("receivable")}>Ver contas a receber <span>→</span></button>
+              <button type="button" className="button button-outline" onClick={() => onViewChange("payable")}>Ver contas a pagar <span>→</span></button>
+            </div>
+          </div> : <div className="finance-due-shortcuts"><button className="text-button" onClick={() => onViewChange("receivable")}>Ver contas a receber →</button><button className="text-button" onClick={() => onViewChange("payable")}>Ver contas a pagar →</button></div>}
         </section>
       </div>
     </>}
@@ -2433,6 +2950,7 @@ function ContactModal({ contact, contacts, onClose, onOpenExisting, onSave }: {
   onOpenExisting: (contact: Contact) => void;
   onSave: (draft: ContactDraft, contactId?: string, originalName?: string) => string | null;
 }) {
+  useEscapeKey(onClose);
   const journalAccounts = useContext(LedgerAccountsContext);
   const [name, setName] = useState(contact?.name ?? "");
   const [kind, setKind] = useState<ContactKind>(contact?.kind ?? "Cliente");
@@ -2493,52 +3011,66 @@ function ContactModal({ contact, contacts, onClose, onOpenExisting, onSave }: {
     else onClose();
   };
 
-  return <div className="modal-backdrop finance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  return typeof document === "undefined" ? null : createPortal(<div className="modal-backdrop finance-modal-backdrop dashboard-aurora" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="modal finance-modal contact-modal" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
-      <div className="modal-header"><div><span className="eyebrow">GESTÃO · CONTACTOS</span><h2 id="contact-modal-title">{title}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
+      <div className="modal-header"><div><span className="eyebrow">GESTÃO · CONTACTOS</span><h2 id="contact-modal-title">{title}</h2><p className="contact-modal-subtitle">Organize os dados fiscais, contactos e condições comerciais desta entidade.</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
       <form onSubmit={submit}>
-        <div className="contact-form-grid">
-          <fieldset className="contact-fieldset contact-kind-field"><legend>Tipo de contacto</legend><div className="contact-kind-options">{(["Cliente", "Fornecedor", "Ambos"] as const).map((option) => <label key={option}><input type="radio" name="contact-kind" value={option} checked={kind === option} onChange={() => { setKind(option); setError(""); }} /><span>{option}</span></label>)}</div></fieldset>
-          <fieldset className="contact-fieldset contact-entity-field"><legend>Tipo de entidade</legend><div className="contact-kind-options">{(["Empresa", "Particular"] as const).map((option) => <label key={option}><input type="radio" name="contact-entity" value={option} checked={entityType === option} onChange={() => setEntityType(option)} /><span>{option}</span></label>)}</div></fieldset>
-          <label className="form-label contact-name-field">{entityType === "Empresa" ? "Nome da empresa *" : "Nome completo *"}<input autoFocus required value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder={entityType === "Empresa" ? "Nome ou razão social" : "Nome do cliente"} /></label>
-          <label className="form-label">NIF *<input required value={nif} onChange={(event) => { setNif(event.target.value); setError(""); setNifChangeConfirmed(false); }} placeholder="Número de identificação fiscal" /></label>
-          {duplicateNifContact && <div className="contact-nif-match" role="status">Este NIF já está associado a <strong>{duplicateNifContact.name}</strong>.<button type="button" onClick={() => onOpenExisting(duplicateNifContact)}>Abrir contacto existente</button></div>}
-          {nifChanged &&           <label className="contact-nif-confirm"><input type="checkbox" checked={nifChangeConfirmed} onChange={(event) => { setNifChangeConfirmed(event.target.checked); setError(""); }} /><span>Confirmo a alteração do NIF de {contact?.nif} para {nif}.</span></label>}
-          <label className="form-label">Telefone<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+244 9xx xxx xxx" /></label>
-          <label className="form-label">E-mail<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nome@empresa.ao" /></label>
-          <label className="form-label contact-address-field">Endereço<input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Rua, bairro ou município" /></label>
-          <label className="form-label">Município<input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Ex.: Luanda" /></label>
-          <label className="form-label">Província<input value={province} onChange={(event) => setProvince(event.target.value)} placeholder="Ex.: Luanda" /></label>
-          <label className="form-label">País<input value={country} onChange={(event) => setCountry(event.target.value)} /></label>
-          <label className="form-label">Condições de pagamento *<select required value={paymentTerms} onChange={(event) => setPaymentTerms(event.target.value)}><option>Pronto pagamento</option><option>15 dias</option><option>30 dias</option><option>45 dias</option><option>60 dias</option></select></label>
-          {kind !== "Fornecedor" && <label className="form-label">Limite de crédito (Kz)<input inputMode="decimal" value={creditLimit} onChange={(event) => { setCreditLimit(event.target.value); setError(""); }} placeholder="Sem limite definido" /></label>}
-          {kind !== "Fornecedor" && <label className="form-label contact-account-field">Conta contabilística · Cliente *<SearchableSelect value={customerAccountCode} onChange={setCustomerAccountCode} ariaLabel="Conta contabilística de cliente" placeholder="Selecionar conta analítica ativa" options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Cliente", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
-          {kind !== "Cliente" && <label className="form-label contact-account-field">Conta contabilística · Fornecedor *<SearchableSelect value={supplierAccountCode} onChange={setSupplierAccountCode} ariaLabel="Conta contabilística de fornecedor" placeholder="Selecionar conta analítica ativa" options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Fornecedor", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
-          <label className="form-label">Pessoa de contacto<input value={contactPerson} onChange={(event) => setContactPerson(event.target.value)} placeholder="Nome do responsável" /></label>
-          <label className="form-label contact-notes-field">Observações<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} placeholder="Notas internas opcionais" /></label>
+        <div className="contact-modal-content">
+          <section className="contact-form-section">
+            <div className="contact-form-section-heading"><h3>Identificação</h3><p>Dados principais e classificação da entidade.</p></div>
+            <div className="contact-form-grid">
+              <fieldset className="contact-fieldset contact-kind-field"><legend>Tipo de contacto</legend><div className="contact-kind-options">{(["Cliente", "Fornecedor", "Ambos"] as const).map((option) => <label key={option}><input type="radio" name="contact-kind" value={option} checked={kind === option} onChange={() => { setKind(option); setError(""); }} /><span>{option}</span></label>)}</div></fieldset>
+              <fieldset className="contact-fieldset contact-entity-field"><legend>Tipo de entidade</legend><div className="contact-kind-options">{(["Empresa", "Particular"] as const).map((option) => <label key={option}><input type="radio" name="contact-entity" value={option} checked={entityType === option} onChange={() => setEntityType(option)} /><span>{option}</span></label>)}</div></fieldset>
+              <label className="form-label contact-name-field">{entityType === "Empresa" ? "Nome da empresa *" : "Nome completo *"}<input autoFocus required value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder={entityType === "Empresa" ? "Nome ou razão social" : "Nome do cliente"} /></label>
+              <label className="form-label">NIF *<input required value={nif} onChange={(event) => { setNif(event.target.value); setError(""); setNifChangeConfirmed(false); }} placeholder="Número de identificação fiscal" /></label>
+              {duplicateNifContact && <div className="contact-nif-match" role="status">Este NIF já está associado a <strong>{duplicateNifContact.name}</strong>.<button type="button" onClick={() => onOpenExisting(duplicateNifContact)}>Abrir contacto existente</button></div>}
+              {nifChanged && <label className="contact-nif-confirm"><input type="checkbox" checked={nifChangeConfirmed} onChange={(event) => { setNifChangeConfirmed(event.target.checked); setError(""); }} /><span>Confirmo a alteração do NIF de {contact?.nif} para {nif}.</span></label>}
+            </div>
+          </section>
+          <section className="contact-form-section">
+            <div className="contact-form-section-heading"><h3>Contacto e localização</h3><p>Como contactar esta entidade e onde está localizada.</p></div>
+            <div className="contact-form-grid">
+              <label className="form-label">Telefone<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+244 9xx xxx xxx" /></label>
+              <label className="form-label">E-mail<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nome@empresa.ao" /></label>
+              <label className="form-label contact-address-field">Endereço<input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Rua, bairro ou município" /></label>
+              <label className="form-label">Município<input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Ex.: Luanda" /></label>
+              <label className="form-label">Província<input value={province} onChange={(event) => setProvince(event.target.value)} placeholder="Ex.: Luanda" /></label>
+              <label className="form-label">País<input value={country} onChange={(event) => setCountry(event.target.value)} /></label>
+              <label className="form-label contact-person-field">Pessoa de contacto<input value={contactPerson} onChange={(event) => setContactPerson(event.target.value)} placeholder="Nome do responsável" /></label>
+            </div>
+          </section>
+          <section className="contact-form-section">
+            <div className="contact-form-section-heading"><h3>Condições comerciais</h3><p>Defina as condições de pagamento e as contas de registo.</p></div>
+            <div className="contact-form-grid">
+              <label className="form-label">Condições de pagamento *<SearchableSelect className="contact-payment-select" value={paymentTerms} onChange={setPaymentTerms} ariaLabel="Condições de pagamento" portalMenu options={["Pronto pagamento", "15 dias", "30 dias", "45 dias", "60 dias"]} /></label>
+              {kind !== "Fornecedor" && <label className="form-label">Limite de crédito (Kz)<input inputMode="decimal" value={creditLimit} onChange={(event) => { setCreditLimit(event.target.value); setError(""); }} placeholder="Sem limite definido" /></label>}
+              {kind !== "Fornecedor" && <label className="form-label contact-account-field">Conta contabilística · Cliente *<SearchableSelect value={customerAccountCode} onChange={setCustomerAccountCode} ariaLabel="Conta contabilística de cliente" placeholder="Selecionar conta analítica ativa" portalMenu options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Cliente", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
+              {kind !== "Cliente" && <label className="form-label contact-account-field">Conta contabilística · Fornecedor *<SearchableSelect value={supplierAccountCode} onChange={setSupplierAccountCode} ariaLabel="Conta contabilística de fornecedor" placeholder="Selecionar conta analítica ativa" portalMenu options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Fornecedor", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
+              <label className="form-label contact-notes-field">Observações<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} placeholder="Notas internas opcionais" /></label>
+            </div>
+            <p className="finance-modal-note">A conta de terceiro deve ser uma conta da classe 3, ativa e autorizada para lançamentos diretos no PGC desta empresa.</p>
+          </section>
+          {error && <div className="form-error" role="alert">{error}</div>}
         </div>
-        <p className="finance-modal-note">A conta de terceiro deve ser uma conta da classe 3, ativa e autorizada para lançamentos diretos no PGC desta empresa.</p>
-        {error && <div className="form-error" role="alert">{error}</div>}
         <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar contacto</button></div>
       </form>
     </div>
-  </div>;
+  </div>, document.body);
 }
 
-type ContactProfileTab = "Resumo" | "Documentos" | "Movimentos" | "Dados" | "Contabilidade";
-
-function ContactProfile({ contact, contacts, dues, movements, journalEntries, onEdit, onToggleContact, onCreateDue }: {
+function ContactProfile({ contact, contacts, dues, movements, journalEntries, tab, onTabChange, onEdit, onToggleContact, onCreateDue }: {
   contact: ContactListItem;
   contacts: Contact[];
   dues: FinanceDue[];
   movements: FinanceMovement[];
   journalEntries: JournalEntry[];
+  tab: ContactProfileTab;
+  onTabChange: (tab: ContactProfileTab) => void;
   onEdit: () => void;
   onToggleContact: (contactId: string) => void;
   onCreateDue: (due: FinanceDueDraft, operationId: string) => string | null;
 }) {
   const journalAccounts = useContext(LedgerAccountsContext);
-  const [tab, setTab] = useState<ContactProfileTab>("Resumo");
   const [dueModal, setDueModal] = useState<"A receber" | "A pagar" | null>(null);
   const nifHistory = contact.nifHistory ?? [];
   const selectedDues = dues.filter((due) => due.counterpartyId
@@ -2627,11 +3159,11 @@ function ContactProfile({ contact, contacts, dues, movements, journalEntries, on
       {isSupplier && <><div><span>Total a pagar</span><strong className="expense-amount">{currency(payable)}</strong></div><div><span>Total pago</span><strong>{currency(totalPaid)}</strong></div></>}
       <div><span>Total documentado</span><strong>{currency(totalDocumented)}</strong></div>
     </div>
-    <nav className="contact-profile-tabs" aria-label="Separadores do perfil">{(["Resumo", "Documentos", "Movimentos", "Dados", "Contabilidade"] as const).map((item) => <button type="button" key={item} className={tab === item ? "active" : ""} aria-current={tab === item ? "page" : undefined} onClick={() => setTab(item)}>{item}</button>)}</nav>
+    <nav className="contact-profile-tabs" aria-label="Separadores do perfil">{(["Resumo", "Documentos", "Movimentos", "Dados", "Contabilidade"] as const).map((item) => <button type="button" key={item} className={tab === item ? "active" : ""} aria-current={tab === item ? "page" : undefined} onClick={() => onTabChange(item)}>{item}</button>)}</nav>
     {tab === "Resumo" && <div className="contact-profile-summary">
       <section className="panel contact-profile-card"><div className="contact-profile-section-heading"><div><h3>Resumo financeiro</h3><p>Saldos em aberto calculados a partir dos documentos associados.</p></div></div><div className="contact-profile-balance-grid">{isCustomer && <div><span>Saldo a receber</span><strong className="income-amount">{currency(receivable)}</strong></div>}{isSupplier && <div><span>Saldo a pagar</span><strong className="expense-amount">{currency(payable)}</strong></div>}<div><span>Documentos registados</span><strong>{selectedDues.length}</strong></div><div><span>Condições de pagamento</span><strong>{contact.paymentTerms || "Não definidas"}</strong></div></div></section>
       <section className="panel contact-profile-card"><div className="contact-profile-section-heading"><div><h3>Dados de contacto</h3><p>Informações principais da entidade.</p></div><button className="category-toggle" type="button" onClick={onEdit}>Editar</button></div><div className="contact-profile-data-grid"><span>Telefone<strong>{contact.phone || "Não informado"}</strong></span><span>E-mail<strong>{contact.email || "Não informado"}</strong></span><span>Endereço<strong>{contact.address || "Não informado"}</strong></span><span>Província<strong>{contact.province || contact.city || "Não informada"}</strong></span></div></section>
-      <section className="panel contact-profile-card contact-profile-recent"><div className="contact-profile-section-heading"><div><h3>Últimos documentos</h3><p>Documentos financeiros mais recentes.</p></div><button className="category-toggle" type="button" onClick={() => setTab("Documentos")}>Ver documentos</button></div><ContactDueTable dues={selectedDues.slice(0, 4)} /></section>
+      <section className="panel contact-profile-card contact-profile-recent"><div className="contact-profile-section-heading"><div><h3>Últimos documentos</h3><p>Documentos financeiros mais recentes.</p></div><button className="category-toggle" type="button" onClick={() => onTabChange("Documentos")}>Ver documentos</button></div><ContactDueTable dues={selectedDues.slice(0, 4)} /></section>
     </div>}
     {tab === "Documentos" && <section className="panel contact-profile-card contact-profile-full"><div className="contact-profile-section-heading"><div><h3>Documentos</h3><p>Faturas e obrigações registadas para esta entidade.</p></div><div className="contact-profile-actions">{isCustomer && <button className="button button-outline button-small" type="button" disabled={!contact.active} onClick={() => openDue("A receber")}>Registar a receber</button>}{isSupplier && <button className="button button-outline button-small" type="button" disabled={!contact.active} onClick={() => openDue("A pagar")}>Registar a pagar</button>}</div></div><ContactDueTable dues={selectedDues} /></section>}
     {tab === "Movimentos" && <section className="panel contact-profile-card contact-profile-full"><div className="contact-profile-section-heading"><div><h3>Movimentos</h3><p>Documentos, liquidações e lançamentos associados, por data.</p></div></div><div className="table-scroll contact-profile-table-scroll"><table className="data-table contact-history-table"><thead><tr><th>DATA</th><th>DESCRIÇÃO</th><th>TIPO</th><th>REFERÊNCIA</th><th>DÉBITO</th><th>CRÉDITO</th></tr></thead><tbody>{historyRows.map((row) => <tr key={row.id}><td>{row.date.split("-").reverse().join("/")}</td><td>{row.description}</td><td>{row.kind}</td><td>{row.reference}</td><td>{row.debit ? currency(row.debit) : "—"}</td><td>{row.credit ? currency(row.credit) : "—"}</td></tr>)}</tbody></table>{historyRows.length === 0 && <div className="empty-report">Ainda não existem movimentos associados a esta entidade.</div>}</div></section>}
@@ -2647,20 +3179,34 @@ function ContactDueTable({ dues }: { dues: FinanceDue[] }) {
   return <div className="table-scroll contact-profile-table-scroll">{dues.length > 0 ? <table className="data-table contact-history-table"><thead><tr><th>DOCUMENTO</th><th>DESCRIÇÃO</th><th>EMISSÃO</th><th>VENCIMENTO</th><th>VALOR</th><th>PENDENTE</th><th>ESTADO</th></tr></thead><tbody>{dues.map((due) => <tr key={due.id}><td>{due.documentNumber}<small className="finance-internal-reference">Ref. interna · {due.internalNumber ?? "—"}</small></td><td>{due.title}</td><td>{due.issueDate.split("-").reverse().join("/")}</td><td>{due.dueDate.split("-").reverse().join("/")}</td><td>{currency(due.amount)}</td><td>{currency(Math.max(due.amount - due.paidAmount, 0))}</td><td><span className={`due-status ${due.status === "Liquidado" ? "is-settled" : due.status === "Parcialmente pago" ? "is-partial" : ""}`}>{due.status}</span></td></tr>)}</tbody></table> : <div className="empty-report">Ainda não existem documentos associados a esta entidade.</div>}</div>;
 }
 
-function ContactsPage({ contacts, dues, movements, journalEntries, onSaveContact, onToggleContact, onCreateDue }: {
+function ContactsPage({ contacts, dues, movements, journalEntries, selectedIdentifier, selectedTab, onNavigateContact, onCloseContact, onSaveContact, onToggleContact, onCreateDue }: {
   contacts: Contact[];
   dues: FinanceDue[];
   movements: FinanceMovement[];
   journalEntries: JournalEntry[];
+  selectedIdentifier: { kind: "id" | "name"; value: string } | null;
+  selectedTab: ContactProfileTab;
+  onNavigateContact: (identifier: { kind: "id" | "name"; value: string }, tab: ContactProfileTab) => void;
+  onCloseContact: () => void;
   onSaveContact: (draft: ContactDraft, contactId?: string, originalName?: string) => string | null;
   onToggleContact: (contactId: string) => void;
   onCreateDue: (due: FinanceDueDraft, operationId: string) => string | null;
 }) {
   const [kindFilter, setKindFilter] = useState<"Todos" | "Cliente" | "Fornecedor" | "Ambos">("Todos");
   const [statusFilter, setStatusFilter] = useState("Todos");
+  const [entityTypeFilter, setEntityTypeFilter] = useState<"Todos" | ContactEntityType>("Todos");
   const [search, setSearch] = useState("");
-  const [selectedContactName, setSelectedContactName] = useState<string | null>(null);
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
+  const [hasDocumentsFilter, setHasDocumentsFilter] = useState(false);
+  const [hasOpenBalanceFilter, setHasOpenBalanceFilter] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [openContactActionsId, setOpenContactActionsId] = useState<string | null>(null);
+  const [contactActionsPosition, setContactActionsPosition] = useState<{ top: number; left: number } | null>(null);
   const [contactModal, setContactModal] = useState<ContactListItem | null | undefined>(undefined);
+  const advancedFiltersRef = useRef<HTMLDivElement>(null);
+  const contactActionsRef = useRef<HTMLDivElement>(null);
+  const contactActionsMenuRef = useRef<HTMLDivElement>(null);
 
   const unregisteredMap = new Map<string, { name: string; kind: ContactKind; createdAt: string }>();
   dues.forEach((due) => {
@@ -2709,39 +3255,101 @@ function ContactsPage({ contacts, dues, movements, journalEntries, onSaveContact
   const activeClients = contacts.filter((contact) => contact.active && (contact.kind === "Cliente" || contact.kind === "Ambos")).length;
   const registeredSuppliers = contacts.filter((contact) => contact.kind === "Fornecedor" || contact.kind === "Ambos").length;
   const activeSuppliers = contacts.filter((contact) => contact.active && (contact.kind === "Fornecedor" || contact.kind === "Ambos")).length;
-  const visibleContacts = contactItems.filter((contact) => {
+  const contactRows = contactItems.map((contact) => {
+    const documents = dues.filter((due) => due.counterpartyId ? due.counterpartyId === contact.id : normalizeContactName(due.counterparty) === normalizeContactName(contact.name));
+    const receivable = documents.filter((due) => due.direction === "A receber").reduce((total, due) => total + Math.max(due.amount - due.paidAmount, 0), 0);
+    const payable = documents.filter((due) => due.direction === "A pagar").reduce((total, due) => total + Math.max(due.amount - due.paidAmount, 0), 0);
+    return { contact, documents, receivable, payable };
+  });
+  const contactTabCounts = {
+    Todos: contactItems.length,
+    Cliente: contactItems.filter((contact) => contact.kind === "Cliente").length,
+    Fornecedor: contactItems.filter((contact) => contact.kind === "Fornecedor").length,
+    Ambos: contactItems.filter((contact) => contact.kind === "Ambos").length,
+  };
+  const filteredContacts = contactRows.filter(({ contact, documents, receivable, payable }) => {
     const matchesKind = kindFilter === "Todos"
-      || kindFilter === "Ambos" && contact.kind === "Ambos"
-      || kindFilter === "Cliente" && (contact.kind === "Cliente" || contact.kind === "Ambos")
-      || kindFilter === "Fornecedor" && (contact.kind === "Fornecedor" || contact.kind === "Ambos");
+      || contact.kind === kindFilter;
     const matchesStatus = statusFilter === "Todos"
       || (statusFilter === "Ativos" && contact.registered && contact.active)
       || (statusFilter === "Inativos" && contact.registered && !contact.active)
       || (statusFilter === "Por registar" && !contact.registered);
-    const searchText = normalizeSearchText(`${contact.name} ${contact.nif} ${contact.email} ${contact.phone} ${contact.contactPerson}`);
-    return matchesKind && matchesStatus && searchText.includes(normalizeSearchText(search.trim()));
-  }).sort((left, right) => left.name.localeCompare(right.name, "pt-AO"));
-  const selectedContact = contactItems.find((contact) => contact.name === selectedContactName) || null;
+    const matchesEntityType = entityTypeFilter === "Todos" || contact.entityType === entityTypeFilter;
+    const searchText = normalizeSearchText(`${contact.name} ${contact.nif} ${contact.email} ${contact.phone} ${contact.contactPerson} ${contact.city} ${contact.province}`);
+    const matchesDocuments = !hasDocumentsFilter || documents.length > 0;
+    const matchesOpenBalance = !hasOpenBalanceFilter || receivable + payable > 0;
+    return matchesKind && matchesStatus && matchesEntityType && matchesDocuments && matchesOpenBalance && searchText.includes(normalizeSearchText(search.trim()));
+  }).sort((left, right) => left.contact.name.localeCompare(right.contact.name, "pt-AO"));
+  const pageCount = Math.max(1, Math.ceil(filteredContacts.length / pageSize));
+  const displayedPage = Math.min(currentPage, pageCount);
+  const pageStart = filteredContacts.length === 0 ? 0 : (displayedPage - 1) * pageSize + 1;
+  const pageEnd = Math.min(displayedPage * pageSize, filteredContacts.length);
+  const pageContacts = filteredContacts.slice((displayedPage - 1) * pageSize, displayedPage * pageSize);
+  const visiblePageNumbers = Array.from(new Set([1, displayedPage - 1, displayedPage, displayedPage + 1, pageCount]))
+    .filter((page) => page >= 1 && page <= pageCount)
+    .sort((left, right) => left - right);
+  const paginationItems = visiblePageNumbers.flatMap((page, index) => {
+    const previousPage = visiblePageNumbers[index - 1];
+    return index > 0 && page - previousPage > 1 ? [`ellipsis-${previousPage}`, page] : [page];
+  });
+  const activeAdvancedFiltersCount = Number(hasDocumentsFilter) + Number(hasOpenBalanceFilter);
+  const openActionsContact = pageContacts.find(({ contact }) => contact.id === openContactActionsId)?.contact ?? null;
+
+  useEffect(() => {
+    if (!advancedFiltersOpen && !openContactActionsId) return;
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (advancedFiltersOpen && !advancedFiltersRef.current?.contains(target)) setAdvancedFiltersOpen(false);
+      if (openContactActionsId && !contactActionsRef.current?.contains(target) && !contactActionsMenuRef.current?.contains(target)) setOpenContactActionsId(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAdvancedFiltersOpen(false);
+        setOpenContactActionsId(null);
+      }
+    };
+    const closeContactActions = () => setOpenContactActionsId(null);
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", closeContactActions);
+    document.addEventListener("scroll", closeContactActions, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", closeContactActions);
+      document.removeEventListener("scroll", closeContactActions, true);
+    };
+  }, [advancedFiltersOpen, openContactActionsId]);
+  const selectedContact = selectedIdentifier
+    ? contactItems.find((contact) => selectedIdentifier.kind === "id"
+      ? contact.id === selectedIdentifier.value
+      : contact.name === selectedIdentifier.value) ?? null
+    : null;
   const saveContact = (draft: ContactDraft, contactId?: string, originalName?: string) => {
     const error = onSaveContact(draft, contactId, originalName);
     if (!error) {
-      setSelectedContactName(draft.name.trim());
+      onNavigateContact({ kind: "name", value: draft.name.trim() }, "Resumo");
       setContactModal(undefined);
     }
     return error;
   };
   const openExistingContact = (contact: Contact) => {
-    setSelectedContactName(contact.name);
+    onNavigateContact({ kind: "id", value: contact.id }, "Resumo");
     setContactModal(undefined);
   };
 
+  const hasSelectedContact = Boolean(selectedIdentifier);
+  const changeContactTab = (tab: ContactProfileTab) => {
+    if (selectedIdentifier) onNavigateContact(selectedIdentifier, tab);
+  };
+
   useEffect(() => {
-    if (!selectedContactName) return;
+    if (!hasSelectedContact) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelectedContactName(null);
+      if (event.key === "Escape") onCloseContact();
     };
     window.addEventListener("keydown", handleKeyDown);
 
@@ -2749,81 +3357,187 @@ function ContactsPage({ contacts, dues, movements, journalEntries, onSaveContact
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [selectedContactName]);
+  }, [hasSelectedContact, onCloseContact]);
 
   return <div className="contacts-page">
     <SectionTitle eyebrow="GESTÃO DE TERCEIROS" title="Clientes e fornecedores" description="Cadastro centralizado de entidades, saldos e documentos da empresa.">
       <span className="contact-mvp-badge">MVP</span>
-      <button className="button button-outline" type="button" onClick={() => downloadReportCsv("kima-contactos.csv", ["Nome", "Tipo", "NIF", "E-mail", "Telefone", "Condição de pagamento", "Conta cliente", "Conta fornecedor", "Estado"], visibleContacts.map((contact) => [contact.name, contact.kind, contact.nif, contact.email, contact.phone, contact.paymentTerms, contact.customerAccountCode, contact.supplierAccountCode, contact.registered ? contact.active ? "Ativo" : "Inativo" : "Por registar"]))}><Icon name="download" size={16} /> Exportar CSV</button>
+      <button className="button button-outline" type="button" onClick={() => downloadReportCsv("kima-contactos.csv", ["Nome", "Tipo", "NIF", "E-mail", "Telefone", "Condição de pagamento", "Conta cliente", "Conta fornecedor", "Estado"], filteredContacts.map(({ contact }) => [contact.name, contact.kind, contact.nif, contact.email, contact.phone, contact.paymentTerms, contact.customerAccountCode, contact.supplierAccountCode, contact.registered ? contact.active ? "Ativo" : "Inativo" : "Por registar"]))}><Icon name="download" size={16} /> Exportar CSV</button>
       <button className="button button-primary" type="button" onClick={() => setContactModal(null)}><Icon name="plus" size={16} /> Adicionar contacto</button>
     </SectionTitle>
     {selectedContact && <div className="contact-profile-overlay">
-      <button className="contact-profile-backdrop" type="button" aria-label="Fechar perfil do contacto" onClick={() => setSelectedContactName(null)} />
+      <button className="contact-profile-backdrop" type="button" aria-label="Fechar perfil do contacto" onClick={onCloseContact} />
       <aside className="contact-profile-drawer" role="dialog" aria-modal="true" aria-label={`Perfil da entidade ${selectedContact.name}`}>
-        <div className="contact-profile-drawer-toolbar"><button className="icon-button" type="button" aria-label="Fechar perfil do contacto" onClick={() => setSelectedContactName(null)}><Icon name="close" size={20} /></button></div>
-        <ContactProfile contact={selectedContact} contacts={contacts} dues={dues} movements={movements} journalEntries={journalEntries} onEdit={() => setContactModal(selectedContact)} onToggleContact={onToggleContact} onCreateDue={onCreateDue} />
+        <div className="contact-profile-drawer-toolbar"><button className="icon-button" type="button" aria-label="Fechar perfil do contacto" onClick={onCloseContact}><Icon name="close" size={20} /></button></div>
+        <ContactProfile contact={selectedContact} contacts={contacts} dues={dues} movements={movements} journalEntries={journalEntries} tab={selectedTab} onTabChange={changeContactTab} onEdit={() => setContactModal(selectedContact)} onToggleContact={onToggleContact} onCreateDue={onCreateDue} />
       </aside>
     </div>}
     <div className="contacts-summary">
-      <div className="contacts-summary-card contacts-summary-counts">
-        <div className="contacts-summary-item"><span>Total de clientes</span><strong>{registeredClients}</strong><small>{activeClients} ativos · inclui entidades classificadas como Ambos</small></div>
-        <div className="contacts-summary-item"><span>Total de fornecedores</span><strong>{registeredSuppliers}</strong><small>{activeSuppliers} ativos · inclui entidades classificadas como Ambos</small></div>
+      <div className="contacts-summary-card">
+        <div className="contacts-summary-heading"><span>Total de clientes</span><span className="contacts-summary-icon stat-icon blue"><Icon name="users" size={16} /></span></div>
+        <strong className="contacts-summary-value">{registeredClients}</strong>
+        <small><strong>{activeClients}</strong> ativos</small>
       </div>
-      <div className="contacts-summary-card contacts-summary-balances">
-        <div className="contacts-summary-item"><span>A receber</span><strong className="income-amount">{currency(openReceivables)}</strong><small>saldo pendente de clientes</small></div>
-        <div className="contacts-summary-item"><span>A pagar</span><strong className="expense-amount">{currency(openPayables)}</strong><small>saldo pendente de fornecedores</small></div>
+      <div className="contacts-summary-card">
+        <div className="contacts-summary-heading"><span>Total de fornecedores</span><span className="contacts-summary-icon stat-icon purple"><Icon name="receipt" size={16} /></span></div>
+        <strong className="contacts-summary-value">{registeredSuppliers}</strong>
+        <small><strong>{activeSuppliers}</strong> ativos</small>
+      </div>
+      <div className="contacts-summary-card">
+        <div className="contacts-summary-heading"><span>A receber</span><span className="contacts-summary-icon stat-icon green"><Icon name="arrow-down" size={16} /></span></div>
+        <strong className="contacts-summary-value income-amount">{currency(openReceivables)}</strong>
+        <small>Saldo pendente de clientes</small>
+      </div>
+      <div className="contacts-summary-card">
+        <div className="contacts-summary-heading"><span>A pagar</span><span className="contacts-summary-icon stat-icon orange"><Icon name="arrow-up" size={16} /></span></div>
+        <strong className="contacts-summary-value expense-amount">{currency(openPayables)}</strong>
+        <small>Saldo pendente de fornecedores</small>
       </div>
     </div>
     <section className="panel contacts-panel">
       <div className="contacts-toolbar">
-        <div className="report-group-tabs" role="tablist" aria-label="Tipo de contacto">{(["Todos", "Cliente", "Fornecedor", "Ambos"] as const).map((kind) => <button type="button" role="tab" aria-selected={kindFilter === kind} className={kindFilter === kind ? "active" : ""} onClick={() => setKindFilter(kind)} key={kind}>{kind === "Todos" ? "Todos" : kind === "Cliente" ? "Clientes" : kind === "Fornecedor" ? "Fornecedores" : "Ambos"}</button>)}</div>
-        <label className="contacts-search"><Icon name="search" size={16} /><input type="search" placeholder="Pesquisar nome, NIF ou contacto..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-        <label className="contacts-status-filter">Estado<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>Todos</option><option>Ativos</option><option>Inativos</option><option>Por registar</option></select></label>
+        <div className="contacts-toolbar-primary">
+          <div className="report-group-tabs" role="tablist" aria-label="Tipo de contacto">{(["Todos", "Cliente", "Fornecedor", "Ambos"] as const).map((kind) => <button type="button" role="tab" aria-selected={kindFilter === kind} className={kindFilter === kind ? "active" : ""} onClick={() => { setKindFilter(kind); setCurrentPage(1); }} key={kind}><span>{kind === "Todos" ? "Todos" : kind === "Cliente" ? "Clientes" : kind === "Fornecedor" ? "Fornecedores" : "Ambos"}</span><small>({contactTabCounts[kind]})</small></button>)}</div>
+          <label className="contacts-search"><Icon name="search" size={16} /><input type="search" placeholder="Pesquisar nome, NIF ou contacto..." value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1); }} /></label>
+        </div>
+        <div className="contacts-toolbar-filters">
+          <div className="contacts-filter-select"><span>Estado:</span><SearchableSelect className="contacts-modern-select contacts-status-select" value={statusFilter} onChange={(value) => { setStatusFilter(value); setCurrentPage(1); }} ariaLabel="Filtrar por estado" portalMenu options={["Todos", "Ativos", "Inativos", "Por registar"]} /></div>
+          <div className="contacts-filter-select"><SearchableSelect className="contacts-modern-select contacts-entity-select" value={entityTypeFilter} onChange={(value) => { setEntityTypeFilter(value as "Todos" | ContactEntityType); setCurrentPage(1); }} ariaLabel="Filtrar por tipo de entidade" portalMenu options={[{ value: "Todos", label: "Tipo de entidade" }, "Empresa", "Particular"]} /></div>
+          <div className="contacts-advanced-filter" ref={advancedFiltersRef}>
+            <button type="button" className={`contacts-advanced-trigger${advancedFiltersOpen ? " is-open" : ""}`} aria-expanded={advancedFiltersOpen} aria-controls="contacts-advanced-filters" onClick={() => setAdvancedFiltersOpen((open) => !open)}><Icon name="filter" size={14} /> Filtros avançados{activeAdvancedFiltersCount > 0 && <span>{activeAdvancedFiltersCount}</span>}</button>
+            {advancedFiltersOpen && <div className="contacts-advanced-menu" id="contacts-advanced-filters" role="group" aria-label="Filtros avançados">
+              <strong>Mostrar entidades</strong>
+              <label><input type="checkbox" checked={hasDocumentsFilter} onChange={(event) => { setHasDocumentsFilter(event.target.checked); setCurrentPage(1); }} /><span>Com documentos</span></label>
+              <label><input type="checkbox" checked={hasOpenBalanceFilter} onChange={(event) => { setHasOpenBalanceFilter(event.target.checked); setCurrentPage(1); }} /><span>Com saldo pendente</span></label>
+            </div>}
+          </div>
+        </div>
       </div>
-      <div className="table-scroll contacts-table-scroll"><table className="data-table contacts-table"><thead><tr><th>ENTIDADE</th><th>TIPO</th><th>DOCUMENTOS</th><th>A RECEBER</th><th>A PAGAR</th><th>ESTADO</th></tr></thead><tbody>{visibleContacts.map((contact) => {
-          const documents = dues.filter((due) => due.counterpartyId ? due.counterpartyId === contact.id : normalizeContactName(due.counterparty) === normalizeContactName(contact.name));
-          const receivable = documents.filter((due) => due.direction === "A receber").reduce((total, due) => total + Math.max(due.amount - due.paidAmount, 0), 0);
-          const payable = documents.filter((due) => due.direction === "A pagar").reduce((total, due) => total + Math.max(due.amount - due.paidAmount, 0), 0);
+      <div className="table-scroll contacts-table-scroll"><table className="data-table contacts-table"><thead><tr><th>ENTIDADE</th><th>TIPO</th><th>NIF / CONTACTO</th><th>DOCUMENTOS</th><th>A RECEBER</th><th>A PAGAR</th><th>ESTADO</th><th>AÇÕES</th></tr></thead><tbody>{pageContacts.map(({ contact, documents, receivable, payable }) => {
           const stateLabel = contact.registered ? contact.active ? "Ativo" : "Inativo" : "Por registar";
+          const location = [contact.city || contact.province, contact.country].filter(Boolean).join(", ");
+          const initials = contact.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+          const isCustomer = contact.kind === "Cliente" || contact.kind === "Ambos";
+          const isSupplier = contact.kind === "Fornecedor" || contact.kind === "Ambos";
           return <tr key={contact.id}>
-            <td><button className="contact-name-button" type="button" onClick={() => setSelectedContactName(contact.name)}><span className="contact-avatar">{contact.name.slice(0, 1).toUpperCase()}</span><span><strong>{contact.name}</strong><small>{contact.kind} · NIF {contact.nif || "por informar"} · {contact.phone || contact.email || "Sem contacto registado"}</small></span></button></td>
+            <td><button className="contact-name-button" type="button" onClick={() => onNavigateContact({ kind: "id", value: contact.id }, "Resumo")}><span className="contact-avatar">{initials}</span><span><strong>{contact.name}</strong><small>{location || "Localização não informada"}</small></span></button></td>
             <td><span className={`contact-type-pill ${contact.kind === "Cliente" ? "contact-type-client" : contact.kind === "Fornecedor" ? "contact-type-supplier" : "contact-type-both"}`}>{contact.kind}</span></td>
-            <td>{documents.length}</td><td className="income-amount">{receivable ? currency(receivable) : "—"}</td><td className="expense-amount">{payable ? currency(payable) : "—"}</td>
+            <td><span className="contact-nif">{contact.nif || "—"}</span><small className="contact-table-subline">{contact.phone || contact.email || "Sem contacto"}</small></td>
+            <td>{documents.length} {documents.length === 1 ? "doc" : "docs"}</td><td className="income-amount">{isCustomer ? currency(receivable) : "—"}</td><td className="expense-amount">{isSupplier ? currency(payable) : "—"}</td>
             <td><span className={`contact-status-pill ${stateLabel === "Ativo" ? "contact-status-active" : stateLabel === "Inativo" ? "contact-status-inactive" : "contact-status-unregistered"}`}>{stateLabel}</span></td>
+            <td><div className="contact-row-actions" ref={openContactActionsId === contact.id ? contactActionsRef : null}>
+              <button type="button" className="contact-row-menu-trigger" aria-label={`Ações para ${contact.name}`} aria-haspopup="menu" aria-controls="contacts-row-actions-menu" aria-expanded={openContactActionsId === contact.id} onClick={(event) => {
+                if (openContactActionsId === contact.id) {
+                  setOpenContactActionsId(null);
+                  return;
+                }
+                const bounds = event.currentTarget.getBoundingClientRect();
+                const menuHeight = contact.registered ? 104 : 44;
+                setContactActionsPosition({
+                  top: bounds.bottom + menuHeight + 4 <= window.innerHeight ? bounds.bottom + 4 : Math.max(8, bounds.top - menuHeight - 4),
+                  left: Math.max(8, Math.min(bounds.right - 148, window.innerWidth - 156)),
+                });
+                setOpenContactActionsId(contact.id);
+              }}><Icon name="more" size={16} /></button>
+            </div></td>
           </tr>;
-        })}</tbody></table>{visibleContacts.length === 0 && <div className="list-empty-state"><span>Nenhuma entidade corresponde aos filtros.</span><button className="text-button" type="button" onClick={() => { setKindFilter("Todos"); setStatusFilter("Todos"); setSearch(""); }}>Limpar filtros</button></div>}</div>
-      <div className="contacts-table-foot">{visibleContacts.length} de {contactItems.length} entidades · os registos desativados e documentos históricos permanecem consultáveis.</div>
+        })}</tbody></table>{filteredContacts.length === 0 && <div className="list-empty-state"><span>Nenhuma entidade corresponde aos filtros.</span><button className="text-button" type="button" onClick={() => { setKindFilter("Todos"); setStatusFilter("Todos"); setEntityTypeFilter("Todos"); setHasDocumentsFilter(false); setHasOpenBalanceFilter(false); setSearch(""); setCurrentPage(1); }}>Limpar filtros</button></div>}</div>
+      {openActionsContact && contactActionsPosition && typeof document !== "undefined" && createPortal(<div ref={contactActionsMenuRef} className="contact-row-menu" id="contacts-row-actions-menu" role="menu" aria-label={`Ações para ${openActionsContact.name}`} style={{ top: contactActionsPosition.top, left: contactActionsPosition.left }}>
+        <button type="button" role="menuitem" onClick={() => { setOpenContactActionsId(null); onNavigateContact({ kind: "id", value: openActionsContact.id }, "Resumo"); }}>Ver perfil</button>
+        {openActionsContact.registered && <button type="button" role="menuitem" onClick={() => { setOpenContactActionsId(null); setContactModal(openActionsContact); }}>Editar</button>}
+        {openActionsContact.registered && <button type="button" role="menuitem" onClick={() => { setOpenContactActionsId(null); onToggleContact(openActionsContact.id); }}>{openActionsContact.active ? "Desativar" : "Ativar"}</button>}
+      </div>, document.body)}
+      <div className="contacts-pagination">
+        <div className="contacts-pagination-summary"><span>A mostrar <strong>{pageStart}–{pageEnd}</strong> de <strong>{filteredContacts.length}</strong> entidades</span><label>Itens por página:<SearchableSelect className="contacts-page-size-select" value={String(pageSize)} onChange={(value) => { setPageSize(Number(value)); setCurrentPage(1); }} ariaLabel="Itens por página" portalMenu options={["10", "20", "50"]} /></label></div>
+        <nav className="contacts-pagination-controls" aria-label="Paginação de entidades">
+          <button type="button" aria-label="Página anterior" disabled={displayedPage === 1} onClick={() => setCurrentPage((page) => Math.max(1, Math.min(pageCount, page - 1)))}>‹</button>
+          {paginationItems.map((item) => typeof item === "number"
+            ? <button type="button" key={item} className={item === displayedPage ? "is-current" : ""} aria-current={item === displayedPage ? "page" : undefined} aria-label={`Página ${item}`} onClick={() => setCurrentPage(item)}>{item}</button>
+            : <span className="contacts-pagination-ellipsis" key={item}>…</span>)}
+          <button type="button" aria-label="Página seguinte" disabled={displayedPage >= pageCount} onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}>›</button>
+        </nav>
+      </div>
     </section>
     {contactModal !== undefined && <ContactModal contact={contactModal} contacts={contacts} onClose={() => setContactModal(undefined)} onOpenExisting={openExistingContact} onSave={saveContact} />}
   </div>;
 }
 
 type ReportGroup = "Financeiros" | "Contabilísticos" | "Gestão";
+const reportGroupOptions = ["Todos", "Financeiros", "Contabilísticos", "Gestão"] as const;
 
 type ReportDefinition = {
-  id: string;
+  id: ReportRouteId;
   title: string;
   description: string;
+  usage: string;
   group: ReportGroup;
   icon: IconName;
   tone: string;
 };
 
 const availableReports: ReportDefinition[] = [
-  { id: "profit-loss", title: "Demonstração de resultados", description: "Receitas, custos e resultado do período com base nos lançamentos contabilizados.", group: "Financeiros", icon: "chart", tone: "report-blue" },
-  { id: "cash-flow", title: "Fluxo de caixa", description: "Entradas e saídas registadas nas contas financeiras, excluindo transferências internas.", group: "Financeiros", icon: "arrows", tone: "report-purple" },
-  { id: "income-expense", title: "Mapa de receitas e despesas", description: "Valores por conta do PGC, com percentagens e evolução mensal.", group: "Financeiros", icon: "chart", tone: "report-yellow" },
-  { id: "trial-balance", title: "Balancete", description: "Saldos de abertura, movimentos e saldos finais por conta do PGC.", group: "Contabilísticos", icon: "book", tone: "report-green" },
-  { id: "balance-sheet", title: "Balanço", description: "Posição de ativos, passivos e capitais próprios à data selecionada.", group: "Contabilísticos", icon: "wallet", tone: "report-orange" },
-  { id: "general-journal", title: "Diário geral", description: "Consulta cronológica dos lançamentos contabilizados e respetivas linhas.", group: "Contabilísticos", icon: "receipt", tone: "report-pink" },
-  { id: "general-ledger", title: "Razão geral", description: "Movimentos e saldo acumulado de cada conta contabilística.", group: "Contabilísticos", icon: "book", tone: "report-blue" },
-  { id: "receivables", title: "Contas a receber", description: "Documentos pendentes de clientes e valores ainda por liquidar.", group: "Gestão", icon: "arrow-down", tone: "report-green" },
-  { id: "payables", title: "Contas a pagar", description: "Obrigações pendentes, vencimentos e pagamentos por liquidar.", group: "Gestão", icon: "arrow-up", tone: "report-orange" },
-  { id: "aging", title: "Antiguidade de saldos", description: "Distribuição de valores em aberto por dias de atraso.", group: "Gestão", icon: "calendar", tone: "report-purple" },
-  { id: "bank-statement", title: "Extrato de caixa e bancos", description: "Movimentos por conta financeira, incluindo transferências internas.", group: "Gestão", icon: "bank", tone: "report-yellow" },
+  { id: "profit-loss", title: "Demonstração de resultados", description: "Receitas, custos e resultado do período com base nos lançamentos contabilizados.", usage: "Análise de desempenho", group: "Financeiros", icon: "chart", tone: "report-blue" },
+  { id: "cash-flow", title: "Fluxo de caixa", description: "Entradas e saídas registadas nas contas financeiras, excluindo transferências internas.", usage: "Liquidez e tesouraria", group: "Financeiros", icon: "arrows", tone: "report-purple" },
+  { id: "income-expense", title: "Mapa de receitas e despesas", description: "Valores por conta do PGC, com percentagens e evolução mensal.", usage: "Comparação por conta", group: "Financeiros", icon: "chart", tone: "report-yellow" },
+  { id: "trial-balance", title: "Balancete", description: "Saldos de abertura, movimentos e saldos finais por conta do PGC.", usage: "Conferência contabilística", group: "Contabilísticos", icon: "book", tone: "report-green" },
+  { id: "balance-sheet", title: "Balanço", description: "Posição de ativos, passivos e capitais próprios à data selecionada.", usage: "Posição financeira", group: "Contabilísticos", icon: "wallet", tone: "report-orange" },
+  { id: "general-journal", title: "Diário geral", description: "Consulta cronológica dos lançamentos contabilizados e respetivas linhas.", usage: "Histórico de lançamentos", group: "Contabilísticos", icon: "receipt", tone: "report-pink" },
+  { id: "general-ledger", title: "Razão geral", description: "Movimentos e saldo acumulado de cada conta contabilística.", usage: "Movimento por conta", group: "Contabilísticos", icon: "book", tone: "report-blue" },
+  { id: "receivables", title: "Contas a receber", description: "Documentos pendentes de clientes e valores ainda por liquidar.", usage: "Cobranças pendentes", group: "Gestão", icon: "arrow-down", tone: "report-green" },
+  { id: "payables", title: "Contas a pagar", description: "Obrigações pendentes, vencimentos e pagamentos por liquidar.", usage: "Pagamentos pendentes", group: "Gestão", icon: "arrow-up", tone: "report-orange" },
+  { id: "aging", title: "Antiguidade de saldos", description: "Distribuição de valores em aberto por dias de atraso.", usage: "Risco de atraso", group: "Gestão", icon: "calendar", tone: "report-purple" },
+  { id: "bank-statement", title: "Extrato de caixa e bancos", description: "Movimentos por conta financeira, incluindo transferências internas.", usage: "Conciliação de contas", group: "Gestão", icon: "bank", tone: "report-yellow" },
 ];
 
-const reportPeriodOptions = ["Todo o período", "Este mês", "Mês anterior", "Este trimestre", "Este ano", "Ano anterior", "Personalizado"];
+function createReportDemoData(today: string) {
+  const todayDate = new Date(`${today}T12:00:00`);
+  const dateOffset = (days: number) => {
+    const date = new Date(todayDate);
+    date.setDate(date.getDate() + days);
+    return toISODate(date);
+  };
+  const accountNames = new Map([
+    ["11.1", "Banco BAI"],
+    ["11.2", "Caixa principal"],
+    ["31.1", "Clientes nacionais"],
+    ["32.1", "Fornecedores nacionais"],
+    ["45.1", "Contas correntes"],
+    ["61.1", "Prestação de serviços"],
+    ["62.1", "Venda de mercadorias"],
+    ["62.2", "Outras vendas"],
+    ["71.1", "Custos de pessoal"],
+    ["72.1", "Fornecimentos externos"],
+    ["73.1", "Serviços externos"],
+    ["74.1", "Impostos e taxas"],
+  ]);
+  const journalEntries: PostedJournalEntry[] = [
+    { id: "demo-entry-1", entryNumber: 1001, date: dateOffset(-28), description: "Fatura de prestação de serviços", journalId: "demo-journal-sales", journalCode: "VND", journal: "Vendas", numberingPeriod: "2026", documentNumber: "FT 2026/001", sourceDocument: "Fatura", reference: "FT-001", attachmentName: "", status: "Contabilizado", lines: [{ id: "demo-line-1", accountCode: "31.1", debit: 4500000, credit: 0 }, { id: "demo-line-2", accountCode: "61.1", debit: 0, credit: 4500000 }] },
+    { id: "demo-entry-2", entryNumber: 1002, date: dateOffset(-22), description: "Venda de mercadorias", journalId: "demo-journal-sales", journalCode: "VND", journal: "Vendas", numberingPeriod: "2026", documentNumber: "FT 2026/002", sourceDocument: "Fatura", reference: "FT-002", attachmentName: "", status: "Contabilizado", lines: [{ id: "demo-line-3", accountCode: "31.1", debit: 7800000, credit: 0 }, { id: "demo-line-4", accountCode: "62.1", debit: 0, credit: 7800000 }] },
+    { id: "demo-entry-3", entryNumber: 1003, date: dateOffset(-16), description: "Pagamento de salários", journalId: "demo-journal-cash", journalCode: "CX", journal: "Caixa", numberingPeriod: "2026", documentNumber: "PG 2026/003", sourceDocument: "Pagamento", reference: "PG-003", attachmentName: "", status: "Contabilizado", lines: [{ id: "demo-line-5", accountCode: "71.1", debit: 2200000, credit: 0 }, { id: "demo-line-6", accountCode: "11.1", debit: 0, credit: 2200000 }] },
+    { id: "demo-entry-4", entryNumber: 1004, date: dateOffset(-11), description: "Fornecimentos e serviços externos", journalId: "demo-journal-cash", journalCode: "CX", journal: "Caixa", numberingPeriod: "2026", documentNumber: "PG 2026/004", sourceDocument: "Pagamento", reference: "PG-004", attachmentName: "", status: "Contabilizado", lines: [{ id: "demo-line-7", accountCode: "72.1", debit: 3100000, credit: 0 }, { id: "demo-line-8", accountCode: "11.1", debit: 0, credit: 3100000 }] },
+    { id: "demo-entry-5", entryNumber: 1005, date: dateOffset(-7), description: "Recebimento de cliente", journalId: "demo-journal-bank", journalCode: "BN", journal: "Banco", numberingPeriod: "2026", documentNumber: "RC 2026/005", sourceDocument: "Recebimento", reference: "RC-005", attachmentName: "", status: "Contabilizado", lines: [{ id: "demo-line-9", accountCode: "11.1", debit: 3200000, credit: 0 }, { id: "demo-line-10", accountCode: "31.1", debit: 0, credit: 3200000 }] },
+    { id: "demo-entry-6", entryNumber: 1006, date: dateOffset(-3), description: "Compra de serviços", journalId: "demo-journal-cash", journalCode: "CX", journal: "Caixa", numberingPeriod: "2026", documentNumber: "PG 2026/006", sourceDocument: "Pagamento", reference: "PG-006", attachmentName: "", status: "Contabilizado", lines: [{ id: "demo-line-11", accountCode: "73.1", debit: 980000, credit: 0 }, { id: "demo-line-12", accountCode: "11.1", debit: 0, credit: 980000 }] },
+  ];
+  const financeAccounts: FinanceAccount[] = [
+    { id: "demo-bank", name: "Banco BAI", detail: "Conta à ordem", balance: 8400000, icon: "bank", tone: "blue", kind: "Banco", institution: "BAI", accountNumber: "001234567", iban: "AO06 0000 0000 0000 0000 0000", currency: "AOA", ledgerAccountCode: "11.1", active: true, openingDate: dateOffset(-90) },
+    { id: "demo-cash", name: "Caixa principal", detail: "Caixa operacional", balance: 1250000, icon: "wallet", tone: "green", kind: "Caixa", institution: "Kima Finance", accountNumber: "CAIXA-01", iban: "", currency: "AOA", ledgerAccountCode: "11.2", active: true, openingDate: dateOffset(-90) },
+  ];
+  const financeMovements: FinanceMovement[] = [
+    { id: "demo-movement-1", accountId: "demo-bank", date: dateOffset(-25), description: "Recebimento de cliente", type: "Recebimento", direction: "Entrada", amount: 4500000, category: "Receitas", reference: "RC-001", reconciled: true },
+    { id: "demo-movement-2", accountId: "demo-bank", date: dateOffset(-16), description: "Pagamento de salários", type: "Pagamento", direction: "Saída", amount: 2200000, category: "Pessoal", reference: "PG-003", reconciled: true },
+    { id: "demo-movement-3", accountId: "demo-bank", date: dateOffset(-11), description: "Fornecimentos externos", type: "Pagamento", direction: "Saída", amount: 3100000, category: "Fornecimentos", reference: "PG-004", reconciled: true },
+    { id: "demo-movement-4", accountId: "demo-cash", date: dateOffset(-7), description: "Recebimento em caixa", type: "Recebimento", direction: "Entrada", amount: 850000, category: "Receitas", reference: "RC-005", reconciled: false },
+    { id: "demo-movement-5", accountId: "demo-cash", date: dateOffset(-3), description: "Compra de serviços", type: "Pagamento", direction: "Saída", amount: 980000, category: "Serviços", reference: "PG-006", reconciled: true },
+  ];
+  const financeDues: FinanceDue[] = [
+    { id: "demo-due-1", internalNumber: "RC-001", title: "Prestação de serviços", documentNumber: "FT 2026/001", counterparty: "Angola Telecom", issueDate: dateOffset(-28), dueDate: dateOffset(-5), amount: 4500000, paidAmount: 0, direction: "A receber", status: "Pendente", counterAccountCode: "31.1" },
+    { id: "demo-due-2", internalNumber: "RC-002", title: "Venda de mercadorias", documentNumber: "FT 2026/002", counterparty: "Grupo BAI", issueDate: dateOffset(-22), dueDate: dateOffset(12), amount: 7800000, paidAmount: 3200000, direction: "A receber", status: "Parcialmente pago", counterAccountCode: "31.1" },
+    { id: "demo-due-3", internalNumber: "RC-003", title: "Consultoria tecnológica", documentNumber: "FT 2026/006", counterparty: "Unitel, SA", issueDate: dateOffset(-10), dueDate: dateOffset(25), amount: 2350000, paidAmount: 0, direction: "A receber", status: "Pendente", counterAccountCode: "31.1" },
+    { id: "demo-due-4", internalNumber: "PG-001", title: "Serviços de comunicação", documentNumber: "FAC 44521", counterparty: "Africell Angola", issueDate: dateOffset(-18), dueDate: dateOffset(-8), amount: 980000, paidAmount: 0, direction: "A pagar", status: "Pendente", counterAccountCode: "32.1" },
+    { id: "demo-due-5", internalNumber: "PG-002", title: "Licenças de software", documentNumber: "INV-8821", counterparty: "Microsoft Angola", issueDate: dateOffset(-12), dueDate: dateOffset(8), amount: 1450000, paidAmount: 500000, direction: "A pagar", status: "Parcialmente pago", counterAccountCode: "32.1" },
+  ];
+  return { journalEntries, financeAccounts, financeMovements, financeDues, accountNames };
+}
 
 function toISODate(date: Date) {
   const year = date.getFullYear();
@@ -2854,36 +3568,6 @@ function getReportDateRange(period: string, startDate: string, endDate: string, 
   return { start: allDates[0] || todayISO, end: allDates[allDates.length - 1] || todayISO };
 }
 
-function getPreviousReportDateRange(period: string, currentRange: { start: string; end: string }) {
-  const today = new Date(`${getLocalDateString()}T12:00:00`);
-  const previousMonth = (offset: number) => {
-    const first = new Date(today.getFullYear(), today.getMonth() + offset, 1, 12);
-    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0, 12);
-    return { start: toISODate(first), end: toISODate(last) };
-  };
-  if (period === "Este mês") return previousMonth(-1);
-  if (period === "Mês anterior") return previousMonth(-2);
-  if (period === "Este trimestre") {
-    const quarterStartMonth = Math.floor(today.getMonth() / 3) * 3;
-    const first = new Date(today.getFullYear(), quarterStartMonth - 3, 1, 12);
-    const last = new Date(today.getFullYear(), quarterStartMonth, 0, 12);
-    return { start: toISODate(first), end: toISODate(last) };
-  }
-  if (period === "Este ano") return { start: `${today.getFullYear() - 1}-01-01`, end: `${today.getFullYear() - 1}-12-31` };
-  if (period === "Ano anterior") return { start: `${today.getFullYear() - 2}-01-01`, end: `${today.getFullYear() - 2}-12-31` };
-  if (period === "Personalizado" && currentRange.start && currentRange.end) {
-    const start = new Date(`${currentRange.start}T12:00:00`);
-    const end = new Date(`${currentRange.end}T12:00:00`);
-    const duration = Math.floor((end.getTime() - start.getTime()) / 86400000);
-    const previousEnd = new Date(start);
-    previousEnd.setDate(previousEnd.getDate() - 1);
-    const previousStart = new Date(previousEnd);
-    previousStart.setDate(previousStart.getDate() - duration);
-    return { start: toISODate(previousStart), end: toISODate(previousEnd) };
-  }
-  return null;
-}
-
 function formatReportDate(value: string) {
   if (!value) return "—";
   const [year, month, day] = value.split("-").map(Number);
@@ -2912,6 +3596,7 @@ function DemoAccountantModal({ onClose, onSave }: {
   onClose: () => void;
   onSave: (draft: DemoAccountantDraft) => Promise<string | null>;
 }) {
+  useEscapeKey(onClose);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -2949,6 +3634,7 @@ function LedgerAccountModal({ onClose, onSave }: {
   onClose: () => void;
   onSave: (account: JournalAccount) => string | null;
 }) {
+  useEscapeKey(onClose);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [classCode, setClassCode] = useState("7");
@@ -3014,24 +3700,27 @@ function LedgerAccountModal({ onClose, onSave }: {
   </div>;
 }
 
-    function SettingsPage({ settings, diaries, financeAccounts, accountants, onSaveSettings, onSaveDiary, onToggleDiary, onSaveFinanceAccount, onToggleFinanceAccount, onAddAccountant, onRemoveAccountant, onSaveLedgerAccount, onToggleLedgerAccount }: {
+    function SettingsPage({ settings, diaries, financeAccounts, accountants, accountantInviteLink, selectedId, onSelectOption, onSaveSettings, onSaveDiary, onToggleDiary, onSaveFinanceAccount, onToggleFinanceAccount, onAddAccountant, onManageAccountant, onRemoveAccountant, onSaveLedgerAccount, onToggleLedgerAccount }: {
       settings: AppSettings;
       diaries: AccountingJournal[];
       financeAccounts: FinanceAccount[];
       accountants: TeamMember[];
+      accountantInviteLink: string;
+      selectedId: string | null;
+      onSelectOption: (id: string | null) => void;
       onSaveSettings: (settings: AppSettings) => string | null;
       onSaveDiary: (journal: AccountingJournalPayload, diaryId?: string) => void;
       onToggleDiary: (diaryId: string) => void;
       onSaveFinanceAccount: (account: FinanceAccountDraft, accountId?: string) => string | null;
       onToggleFinanceAccount: (accountId: string) => void;
       onAddAccountant: (draft: DemoAccountantDraft) => Promise<string | null>;
+      onManageAccountant: (email: string, action: "activate" | "disable") => Promise<string | null>;
       onRemoveAccountant: (membershipId: string) => Promise<string | null>;
       onSaveLedgerAccount: (account: JournalAccount) => string | null;
       onToggleLedgerAccount: (code: string) => void;
     }) {
       const journalAccounts = useContext(LedgerAccountsContext);
       const [showLedgerModal, setShowLedgerModal] = useState(false);
-      const [selectedId, setSelectedId] = useState<string | null>(null);
       const [catalogSearch, setCatalogSearch] = useState("");
       const [draft, setDraft] = useState(settings);
       const [feedback, setFeedback] = useState("");
@@ -3048,6 +3737,54 @@ function LedgerAccountModal({ onClose, onSave }: {
         return configurationCatalog.filter((option) => !normalized || normalizeSearchText(`${option.title} ${option.description} ${option.group}`).includes(normalized));
       }, [catalogSearch]);
       const groups = ["Empresa", "Acessos", "Contabilidade", "Financeiro", "Preferências"] as const;
+      const settingsNavigation = (
+        <aside className="settings-workspace-nav panel">
+          <div className="settings-workspace-nav-heading">
+            <span className="settings-workspace-overline">Administração</span>
+            <strong>Áreas de configuração</strong>
+          </div>
+          <label className="settings-workspace-search">
+            <Icon name="search" size={16} />
+            <input
+              aria-label="Pesquisar áreas de configuração"
+              value={catalogSearch}
+              onChange={(event) => setCatalogSearch(event.target.value)}
+              placeholder="Pesquisar áreas..."
+            />
+          </label>
+          <nav className="settings-workspace-nav-list" aria-label="Áreas de configuração">
+            {groups.map((group) => {
+              const options = visibleOptions.filter((option) => option.group === group);
+              return options.length > 0 ? <section className="settings-workspace-group" key={group}>
+                <h2>{group}</h2>
+                {options.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={`settings-workspace-link${selectedOption?.id === option.id ? " active" : ""}`}
+                    onClick={() => onSelectOption(option.id)}
+                    aria-current={selectedOption?.id === option.id ? "page" : undefined}
+                  >
+                    <span className={`settings-workspace-link-icon settings-catalog-icon-${group === "Preferências" || group === "Acessos" ? "acesso" : group.toLocaleLowerCase("pt-AO")}`}>
+                      <Icon name={option.icon} size={16} />
+                    </span>
+                    <span className="settings-workspace-link-copy">
+                      <strong>{option.title}</strong>
+                      <small>{option.description}</small>
+                    </span>
+                    <span className="settings-workspace-link-arrow" aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </section> : null;
+            })}
+            {visibleOptions.length === 0 && <p className="settings-workspace-empty">Nenhuma área corresponde à pesquisa.</p>}
+          </nav>
+          <div className="settings-workspace-help">
+            <span className="settings-workspace-help-icon"><Icon name="help" size={16} /></span>
+            <span><strong>Precisa de ajuda?</strong><small>Escolha uma área para consultar ou atualizar as definições da empresa.</small></span>
+          </div>
+        </aside>
+      );
 
       const saveSettingsDraft = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -3131,8 +3868,9 @@ function LedgerAccountModal({ onClose, onSave }: {
         updateAccounting("closedPeriods", (draft.accounting.closedPeriods ?? []).filter((item) => item !== period));
       };
 
-      if (selectedOption) {
-        const backButton = <PageBackLink label="Voltar às configurações" onClick={() => setSelectedId(null)} />;
+      const renderSelectedOption = () => {
+        if (!selectedOption) return null;
+        const backButton = <PageBackLink label="Visão geral das configurações" onClick={() => onSelectOption(null)} />;
         if (selectedOption.id === "empresa") {
           return <form className="settings-page" onSubmit={saveSettingsDraft}>
             {backButton}<SectionTitle eyebrow="EMPRESA" title="Dados da empresa" description="Informações utilizadas em documentos, relatórios e identificação da conta." />
@@ -3215,8 +3953,9 @@ function LedgerAccountModal({ onClose, onSave }: {
         if (selectedOption.id === "equipa-acessos") {
           return <div className="configuration-detail">
             {backButton}<SectionTitle eyebrow="ACESSOS · APPWRITE TEAMS" title="Equipa e acessos" description="Gerir contabilistas e membros convidados para esta empresa."><button className="button button-primary" type="button" onClick={() => setShowAccountantModal(true)}><Icon name="plus" size={16} /> Convidar contabilista</button></SectionTitle>
-            <section className="panel configuration-table-panel"><div className="configuration-table-toolbar"><span>{accountants.length} {accountants.length === 1 ? "membro na equipa" : "membros na equipa"}</span><span>Sincronizado com Appwrite Teams</span></div>
-              {accountants.length > 0 ? <div className="table-scroll"><table className="data-table configuration-data-table"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Estado de acesso</th><th>Data</th><th>Ações</th></tr></thead><tbody>{accountants.map((member) => <tr key={member.id}><td><strong>{member.name}</strong></td><td>{member.email}</td><td>{member.roles.includes("owner") ? "Proprietário" : "Contabilista"}</td><td><span className={`status-pill ${member.confirm ? "status-active" : "status-demo-accountant"}`}>{member.confirm ? "Ativo" : "Convite pendente"}</span></td><td>{member.invitedAt ? member.invitedAt.split("-").reverse().join("/") : "—"}</td><td>{member.roles.includes("owner") ? <span className="journal-action-note">—</span> : <button type="button" className="category-toggle" onClick={() => { onRemoveAccountant(member.id); }}>Remover</button>}</td></tr>)}</tbody></table></div> : <div className="empty-report">Ainda não existem contabilistas convidados nesta empresa.</div>}
+            <section className="panel configuration-table-panel"><div className="configuration-table-toolbar"><span>{accountants.length} {accountants.length === 1 ? "membro na equipa" : "membros na equipa"}</span><span>Convites protegidos por HMAC · 7 dias</span></div>
+              {accountantInviteLink && <div className="account-mapping" style={{ margin: "12px" }}><span>Ligação de primeiro acesso</span><small style={{ wordBreak: "break-all" }}>{accountantInviteLink}</small><button type="button" className="button button-outline button-small" onClick={() => navigator.clipboard.writeText(accountantInviteLink)}>Copiar ligação</button></div>}
+              {accountants.length > 0 ? <div className="table-scroll"><table className="data-table configuration-data-table"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Estado de acesso</th><th>Data</th><th>Ações</th></tr></thead><tbody>{accountants.map((member) => <tr key={member.id}><td><strong>{member.name}</strong></td><td>{member.email}</td><td>{member.roles.includes("owner") ? "Proprietário" : "Contabilista"}</td><td><span className={`status-pill ${member.confirm ? "status-active" : "status-demo-accountant"}`}>{member.confirm ? "Ativo" : "Convite pendente"}</span></td><td>{member.invitedAt ? member.invitedAt.split("-").reverse().join("/") : "—"}</td><td>{member.roles.includes("owner") ? <span className="journal-action-note">—</span> : <><button type="button" className="category-toggle" onClick={() => { void onAddAccountant({ name: member.name, email: member.email }); }}>Reenviar</button>{" "}{member.confirm ? <button type="button" className="category-toggle" onClick={() => { void onManageAccountant(member.email, "disable"); }}>Desativar</button> : <button type="button" className="category-toggle" onClick={() => { void onManageAccountant(member.email, "activate"); }}>Ativar</button>}{" "}<button type="button" className="category-toggle" onClick={() => { void onRemoveAccountant(member.id); }}>Remover</button></>}</td></tr>)}</tbody></table></div> : <div className="empty-report">Ainda não existem contabilistas convidados nesta empresa.</div>}
             </section>
             {showAccountantModal && <DemoAccountantModal onClose={() => setShowAccountantModal(false)} onSave={onAddAccountant} />}
           </div>;
@@ -3230,52 +3969,96 @@ function LedgerAccountModal({ onClose, onSave }: {
           </div>;
         }
         return <div className="configuration-detail">{backButton}<p className="configuration-demo-note">Esta configuração não está disponível nesta versão do MVP.</p></div>;
-      }
+      };
+
+      const activeFinanceAccounts = financeAccounts.filter((account) => account.active).length;
+      const quickOptions = configurationCatalog.filter((option) => ["empresa", "exercicios", "contas-financeiras"].includes(option.id));
 
       return (
-        <div className="settings-catalog">
-          <SectionTitle eyebrow="ADMINISTRAÇÃO" title="Configurações" description="Configure a sua empresa e personalize o funcionamento do Kima Finance." />
-          <label className="settings-catalog-search"><Icon name="search" size={18} /><input value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} placeholder="Pesquisar configurações..." /></label>
-          {groups.map((group) => {
-            const options = visibleOptions.filter((option) => option.group === group);
-            return options.length > 0 ? <section className="settings-catalog-group" key={group}>
-              <div className="settings-catalog-heading"><h2>{group}</h2><span>{options.length} configurações</span></div>
-              <div className="settings-catalog-grid">{options.map((option) => <button key={option.id} type="button" className="settings-catalog-card" onClick={() => setSelectedId(option.id)}>
-                <span className={`settings-catalog-icon settings-catalog-icon-${group === "Preferências" || group === "Acessos" ? "acesso" : group.toLocaleLowerCase("pt-AO")}`}><Icon name={option.icon} size={19} /></span>
-                <span className="settings-catalog-copy"><strong>{option.title}</strong><small>{option.description}</small></span>
-                <span className="settings-catalog-arrow">→</span>
-                {option.id === "plano-de-contas" && <span className="settings-catalog-future">PGC · Appwrite</span>}
-              </button>)}</div>
-            </section> : null;
-          })}
-          {visibleOptions.length === 0 && <div className="panel settings-catalog-empty">Nenhuma configuração corresponde à pesquisa.</div>}
+        <div className="settings-workspace">
+          {settingsNavigation}
+          <div className="settings-workspace-main">
+            {selectedOption ? renderSelectedOption() : <div className="settings-overview">
+              <SectionTitle eyebrow="ADMINISTRAÇÃO" title="Configurações" description="Visão geral da empresa e atalhos para as definições mais usadas." />
+              <section className="settings-overview-banner">
+                <div className="settings-overview-banner-copy">
+                  <span className="settings-overview-banner-label"><Icon name="settings" size={14} /> Espaço de trabalho da empresa</span>
+                  <h2>{settings.company.name || "A sua empresa"}</h2>
+                  <p>Gerencie os dados, a contabilidade e as contas financeiras a partir deste espaço.</p>
+                </div>
+                <button className="button button-primary" type="button" onClick={() => onSelectOption("empresa")}>
+                  <Icon name="users" size={15} /> Editar dados da empresa
+                </button>
+              </section>
+              <div className="settings-overview-stats">
+                <article className="settings-overview-stat">
+                  <span>EXERCÍCIO ATIVO</span>
+                  <strong>{settings.accounting.fiscalYear}</strong>
+                  <small>{settings.accounting.exerciseStart.split("-").reverse().join("/")} – {settings.accounting.exerciseEnd.split("-").reverse().join("/")}</small>
+                </article>
+                <article className="settings-overview-stat">
+                  <span>CONTAS FINANCEIRAS</span>
+                  <strong>{activeFinanceAccounts} <small>ativas</small></strong>
+                  <small>{financeAccounts.length} {financeAccounts.length === 1 ? "conta configurada" : "contas configuradas"}</small>
+                </article>
+                <article className="settings-overview-stat">
+                  <span>PREFERÊNCIAS</span>
+                  <strong>{settings.preferences.language}</strong>
+                  <small>Data no formato {settings.preferences.dateFormat}</small>
+                </article>
+              </div>
+              <section className="settings-overview-quick">
+                <div className="settings-overview-heading">
+                  <div><h2>Acesso rápido</h2><p>Atalhos para atualizar os dados essenciais da operação.</p></div>
+                  <span>3 áreas</span>
+                </div>
+                <div className="settings-overview-quick-grid">
+                  {quickOptions.map((option) => (
+                    <button className="settings-overview-quick-card" key={option.id} type="button" onClick={() => onSelectOption(option.id)}>
+                      <span className="settings-overview-quick-icon"><Icon name={option.icon} size={18} /></span>
+                      <span><strong>{option.title}</strong><small>{option.description}</small></span>
+                      <span className="settings-overview-quick-arrow" aria-hidden="true">→</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>}
+          </div>
         </div>
       );
     }
-function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMovements }: {
+function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMovements, selectedReportId, onSelectReport }: {
   journalEntries: JournalEntry[];
   financeAccounts: FinanceAccount[];
   financeDues: FinanceDue[];
   financeMovements: FinanceMovement[];
+  selectedReportId: string | null;
+  onSelectReport: (reportId: string | null) => void;
 }) {
   const journalAccounts = useContext(LedgerAccountsContext);
   const [period, setPeriod] = useState("Todo o período");
   const [exercise, setExercise] = useState("Todos");
   const [customStart, setCustomStart] = useState(getLocalDateString());
   const [customEnd, setCustomEnd] = useState(getLocalDateString());
-  const [groupFilter, setGroupFilter] = useState("Todos");
+  const [groupFilter, setGroupFilter] = useState<(typeof reportGroupOptions)[number]>("Todos");
   const [search, setSearch] = useState("");
-  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [reportView, setReportView] = useState<"grid" | "list">("grid");
   const [categoryFilter, setCategoryFilter] = useState("Todas");
   const [ledgerAccountFilter, setLedgerAccountFilter] = useState("Todas");
   const [financeAccountFilter, setFinanceAccountFilter] = useState("Todas");
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
   const today = getLocalDateString();
-  const postedEntries = journalEntries.filter((entry): entry is PostedJournalEntry => entry.status === "Contabilizado");
+  const reportDataIsEmpty = journalEntries.length === 0 && financeDues.length === 0 && financeMovements.length === 0;
+  const demoReportData = reportDataIsEmpty ? createReportDemoData(today) : null;
+  const reportJournalEntries = demoReportData?.journalEntries ?? journalEntries;
+  const reportFinanceAccounts = demoReportData?.financeAccounts ?? financeAccounts;
+  const reportFinanceDues = demoReportData?.financeDues ?? financeDues;
+  const reportFinanceMovements = demoReportData?.financeMovements ?? financeMovements;
+  const postedEntries = reportJournalEntries.filter((entry): entry is PostedJournalEntry => entry.status === "Contabilizado");
   const allDates = [
     ...postedEntries.map((entry) => entry.date),
-    ...financeMovements.map((movement) => movement.date),
-    ...financeDues.flatMap((due) => [due.issueDate, due.dueDate]),
+    ...reportFinanceMovements.map((movement) => movement.date),
+    ...reportFinanceDues.flatMap((due) => [due.issueDate, due.dueDate]),
   ].filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
   const availableYears = Array.from(new Set(allDates.map((date) => date.slice(0, 4)))).sort((left, right) => right.localeCompare(left));
   let dateRange = getReportDateRange(period, customStart, customEnd, allDates);
@@ -3286,11 +4069,16 @@ function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMove
     };
   }
   const validRange = dateRange.start <= dateRange.end;
+  const displayedStartDate = period === "Personalizado" ? customStart : dateRange.start;
+  const displayedEndDate = period === "Personalizado" ? customEnd : dateRange.end;
   const isWithinRange = (date: string) => validRange && date >= dateRange.start && date <= dateRange.end;
   const periodEntries = postedEntries.filter((entry) => isWithinRange(entry.date));
   const openingEntries = postedEntries.filter((entry) => validRange && entry.date < dateRange.start);
-  const entryById = new Map(journalEntries.map((entry) => [entry.id, entry]));
-  const accountByCode = new Map(journalAccounts.map((account) => [account.code, account]));
+  const entryById = new Map(reportJournalEntries.map((entry) => [entry.id, entry]));
+  const accountByCode = new Map<string, { name: string }>([
+    ...(demoReportData ? Array.from(demoReportData.accountNames, ([code, name]) => [code, { name }] as const) : []),
+    ...journalAccounts.map((account) => [account.code, { name: account.name }] as const),
+  ]);
   const accountTotals = new Map<string, { debit: number; credit: number; opening: number }>();
   const ensureAccountTotals = (code: string) => {
     const existing = accountTotals.get(code);
@@ -3329,34 +4117,10 @@ function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMove
   const incomeTotal = incomeRows.reduce((sum, row) => sum + row.amount, 0);
   const expenseTotal = expenseRows.reduce((sum, row) => sum + row.amount, 0);
   const operatingResult = incomeTotal - expenseTotal;
-  const previousRange = validRange ? getPreviousReportDateRange(period, dateRange) : null;
-  const previousEntries = previousRange ? postedEntries.filter((entry) => entry.date >= previousRange.start && entry.date <= previousRange.end) : [];
-  const previousIncome = previousEntries.flatMap((entry) => entry.lines).filter((line) => line.accountCode.startsWith("6")).reduce((sum, line) => sum + line.credit - line.debit, 0);
-  const previousExpense = previousEntries.flatMap((entry) => entry.lines).filter((line) => line.accountCode.startsWith("7")).reduce((sum, line) => sum + line.debit - line.credit, 0);
-  const periodChange = (current: number, previous: number) => {
-    if (previous === 0) return current === 0 ? "Sem movimento no período anterior" : "Novo no período";
-    const change = ((current - previous) / Math.abs(previous)) * 100;
-    return `${change > 0 ? "+" : ""}${change.toFixed(1)}% face ao período anterior`;
-  };
   const categoryRows = [
     ...incomeRows.map((row) => ({ id: row.code, name: `${row.code} · ${row.name}`, kind: "Receita" as const, amount: row.amount })),
     ...expenseRows.map((row) => ({ id: row.code, name: `${row.code} · ${row.name}`, kind: "Despesa" as const, amount: row.amount })),
   ].sort((left, right) => right.amount - left.amount);
-  const selectedOverviewCategories = categoryRows.filter((row) => categoryFilter === "Todas" || row.id === categoryFilter);
-  const overviewIncome = selectedOverviewCategories.filter((row) => row.kind === "Receita").reduce((sum, row) => sum + row.amount, 0);
-  const overviewExpense = selectedOverviewCategories.filter((row) => row.kind === "Despesa").reduce((sum, row) => sum + row.amount, 0);
-  const monthlyTotals = new Map<string, { income: number; expense: number }>();
-  periodEntries.forEach((entry) => {
-    const monthKey = entry.date.slice(0, 7);
-    const month = monthlyTotals.get(monthKey) || { income: 0, expense: 0 };
-    entry.lines.forEach((line) => {
-      if (categoryFilter !== "Todas" && line.accountCode !== categoryFilter) return;
-      if (line.accountCode.startsWith("6")) month.income += line.credit - line.debit;
-      if (line.accountCode.startsWith("7")) month.expense += line.debit - line.credit;
-    });
-    monthlyTotals.set(monthKey, month);
-  });
-  const monthlyRows = Array.from(monthlyTotals.entries()).sort(([left], [right]) => left.localeCompare(right)).slice(-6);
   const balanceRows = postedEntries.filter((entry) => validRange && entry.date <= dateRange.end).flatMap((entry) => entry.lines.map((line) => ({ code: line.accountCode, amount: line.debit - line.credit }))).reduce((map, row) => {
     map.set(row.code, (map.get(row.code) || 0) + row.amount);
     return map;
@@ -3377,13 +4141,13 @@ function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMove
   const assetTotal = assets.reduce((sum, account) => sum + account.net, 0);
   const liabilityTotal = liabilities.reduce((sum, account) => sum + Math.abs(account.net), 0);
   const equityTotal = equityWithResult.reduce((sum, account) => sum - account.net, 0);
-  const movementRows = financeMovements.filter((movement) => isWithinRange(movement.date));
+  const movementRows = reportFinanceMovements.filter((movement) => isWithinRange(movement.date));
   const cashFlowRows = movementRows.filter((movement) => movement.type !== "Transferência" && movement.type !== "Saldo inicial");
   const selectedAccountMovements = movementRows.filter((movement) => financeAccountFilter === "Todas" || movement.accountId === financeAccountFilter);
   const visibleCashFlow = cashFlowRows.filter((movement) => financeAccountFilter === "Todas" || movement.accountId === financeAccountFilter);
   const visibleCashIn = visibleCashFlow.filter((movement) => movement.direction === "Entrada").reduce((sum, movement) => sum + movement.amount, 0);
   const visibleCashOut = visibleCashFlow.filter((movement) => movement.direction === "Saída").reduce((sum, movement) => sum + movement.amount, 0);
-  const openDues = financeDues.filter((due) =>
+  const openDues = reportFinanceDues.filter((due) =>
     due.status !== "Liquidado" &&
     due.amount > due.paidAmount &&
     (period === "Todo o período"
@@ -3409,11 +4173,11 @@ function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMove
   const report = availableReports.find((item) => item.id === selectedReportId) || null;
   const visibleReports = availableReports.filter((item) =>
     (groupFilter === "Todos" || item.group === groupFilter) &&
-    `${item.title} ${item.description} ${item.group}`.toLocaleLowerCase("pt-AO").includes(search.toLocaleLowerCase("pt-AO")),
+    `${item.title} ${item.description} ${item.usage} ${item.group}`.toLocaleLowerCase("pt-AO").includes(search.toLocaleLowerCase("pt-AO")),
   );
   const reportPeriodLabel = validRange ? `${formatReportDate(dateRange.start)} – ${formatReportDate(dateRange.end)}` : "Sem dados neste período";
   const accountName = (code: string) => accountByCode.get(code)?.name || "Conta sem designação";
-  const movementAccountName = (accountId: string) => financeAccounts.find((account) => account.id === accountId)?.name || "Conta financeira";
+  const movementAccountName = (accountId: string) => reportFinanceAccounts.find((account) => account.id === accountId)?.name || "Conta financeira";
   const reportEntryLink = (entryId: string) => {
     const entry = entryById.get(entryId);
     return entry ? <button className="report-entry-link" type="button" onClick={() => setExpandedEntryId(expandedEntryId === entry.id ? null : entry.id)}>{entry.documentNumber}</button> : "—";
@@ -3547,10 +4311,10 @@ function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMove
       })} /></section>;
     }
     if (report.id === "cash-flow") {
-      return <><div className="report-kpi-grid report-kpi-grid-compact"><div className="report-kpi-card"><span>Entradas</span><strong className="income-amount">{currency(visibleCashIn)}</strong></div><div className="report-kpi-card"><span>Saídas</span><strong className="expense-amount">{currency(visibleCashOut)}</strong></div><div className="report-kpi-card"><span>Fluxo líquido</span><strong>{currency(visibleCashIn - visibleCashOut)}</strong></div></div><section className="panel report-detail-panel"><div className="report-inline-filter"><label>Conta financeira<SearchableSelect value={financeAccountFilter} onChange={setFinanceAccountFilter} ariaLabel="Conta financeira" options={[{ value: "Todas", label: "Todas as contas" }, ...financeAccounts.map((account) => ({ value: account.id, label: account.name }))]} /></label></div><ReportTable headers={["Data", "Descrição", "Conta", "Tipo", "Direção", "Valor", "Documento / referência"]} rows={movementTableRows(visibleCashFlow)} /></section></>;
+      return <><div className="report-kpi-grid report-kpi-grid-compact"><div className="report-kpi-card"><span>Entradas</span><strong className="income-amount">{currency(visibleCashIn)}</strong></div><div className="report-kpi-card"><span>Saídas</span><strong className="expense-amount">{currency(visibleCashOut)}</strong></div><div className="report-kpi-card"><span>Fluxo líquido</span><strong>{currency(visibleCashIn - visibleCashOut)}</strong></div></div><section className="panel report-detail-panel"><div className="report-inline-filter"><label>Conta financeira<SearchableSelect value={financeAccountFilter} onChange={setFinanceAccountFilter} ariaLabel="Conta financeira" options={[{ value: "Todas", label: "Todas as contas" }, ...reportFinanceAccounts.map((account) => ({ value: account.id, label: account.name }))]} /></label></div><ReportTable headers={["Data", "Descrição", "Conta", "Tipo", "Direção", "Valor", "Documento / referência"]} rows={movementTableRows(visibleCashFlow)} /></section></>;
     }
     if (report.id === "bank-statement") {
-      return <section className="panel report-detail-panel"><div className="report-inline-filter"><label>Conta financeira<SearchableSelect value={financeAccountFilter} onChange={setFinanceAccountFilter} ariaLabel="Conta financeira" options={[{ value: "Todas", label: "Todas as contas" }, ...financeAccounts.map((account) => ({ value: account.id, label: account.name }))]} /></label><span>{selectedAccountMovements.length} movimentos</span></div><ReportTable headers={["Data", "Descrição", "Conta", "Tipo", "Direção", "Valor", "Documento / referência"]} rows={movementTableRows(selectedAccountMovements)} /></section>;
+      return <section className="panel report-detail-panel"><div className="report-inline-filter"><label>Conta financeira<SearchableSelect value={financeAccountFilter} onChange={setFinanceAccountFilter} ariaLabel="Conta financeira" options={[{ value: "Todas", label: "Todas as contas" }, ...reportFinanceAccounts.map((account) => ({ value: account.id, label: account.name }))]} /></label><span>{selectedAccountMovements.length} movimentos</span></div><ReportTable headers={["Data", "Descrição", "Conta", "Tipo", "Direção", "Valor", "Documento / referência"]} rows={movementTableRows(selectedAccountMovements)} /></section>;
     }
     if (report.id === "receivables" || report.id === "payables") {
       const dues = report.id === "receivables" ? receivables : payables;
@@ -3561,83 +4325,124 @@ function ReportsPage({ journalEntries, financeAccounts, financeDues, financeMove
   };
 
   return <div className="reports-page">
-    <SectionTitle eyebrow="ANÁLISE E DESEMPENHO" title="Relatórios" description="Consulte indicadores, relatórios financeiros e mapas contabilísticos a partir dos dados demonstrativos." />
-    <section className="reports-controls" aria-label="Filtros de relatórios">
-      <div className="reports-filter-main">
-        <label>Exercício<select value={exercise} onChange={(event) => setExercise(event.target.value)}><option value="Todos">Todos os exercícios</option>{availableYears.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
-        <label>Período<PeriodSelect value={period} options={reportPeriodOptions} onChange={setPeriod} ariaLabel="Período do relatório" /></label>
-        {period === "Personalizado" && <><label>De<input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} /></label><label>Até<input type="date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} /></label></>}
-        <span className="reports-range-label"><Icon name="calendar" size={15} /> {reportPeriodLabel}</span>
+    {!report && <div className="report-fixed-head">
+      <SectionTitle eyebrow="ANÁLISE E DESEMPENHO" title="Relatórios" description="Consulte indicadores, relatórios financeiros e mapas contabilísticos a partir dos dados demonstrativos." />
+      <section className="reports-controls" aria-label="Filtros de relatórios">
+      <div className="reports-filter-secondary">
+        <div className="report-group-tabs" role="tablist" aria-label="Categorias de relatório">{reportGroupOptions.map((group) => <button className={groupFilter === group ? "active" : ""} type="button" role="tab" aria-selected={groupFilter === group} onClick={() => setGroupFilter(group)} key={group}>{group}</button>)}</div>
+        <div className="report-library-toolbar">
+          <label className="report-search"><Icon name="search" size={16} /><input type="search" placeholder="Pesquisar relatórios..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <div className="report-view-toggle" role="group" aria-label="Modo de apresentação">
+            <button type="button" aria-label="Vista em lista" aria-pressed={reportView === "list"} className={reportView === "list" ? "active" : ""} onClick={() => setReportView("list")}>≡</button>
+            <button type="button" aria-label="Vista em grelha" aria-pressed={reportView === "grid"} className={reportView === "grid" ? "active" : ""} onClick={() => setReportView("grid")}><Icon name="grid" size={14} /></button>
+          </div>
+        </div>
       </div>
-      {!selectedReportId && <div className="reports-filter-secondary">
-        <div className="report-group-tabs" role="tablist" aria-label="Categorias de relatório">{["Todos", "Financeiros", "Contabilísticos", "Gestão"].map((group) => <button className={groupFilter === group ? "active" : ""} type="button" role="tab" aria-selected={groupFilter === group} onClick={() => setGroupFilter(group)} key={group}>{group}</button>)}</div>
-        <label className="report-search"><Icon name="search" size={16} /><input type="search" placeholder="Pesquisar relatórios..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-      </div>}
-      {!validRange && <p className="report-range-error">O período selecionado não coincide com o exercício escolhido. Ajuste os filtros para consultar os dados.</p>}
-    </section>
+      </section>
+      <div className="report-library-heading"><div><h2>Biblioteca de relatórios</h2><p>Selecione um relatório para consultar os detalhes e exportar.</p></div><span>{visibleReports.length} disponíveis</span></div>
+    </div>}
 
     {!report ? <>
-      <div className="report-kpi-grid">
-        <div className="report-kpi-card"><span>Receitas contabilizadas</span><strong className="income-amount">{currency(incomeTotal)}</strong><small>{previousRange ? periodChange(incomeTotal, previousIncome) : "Classe 6 · lançamentos validados"}</small></div>
-        <div className="report-kpi-card"><span>Despesas contabilizadas</span><strong className="expense-amount">{currency(expenseTotal)}</strong><small>{previousRange ? periodChange(expenseTotal, previousExpense) : "Classe 7 · lançamentos validados"}</small></div>
-        <div className="report-kpi-card"><span>Resultado operacional</span><strong>{currency(operatingResult)}</strong><small>Receitas menos despesas do período</small></div>
-        <div className="report-kpi-card"><span>Resultado líquido</span><strong>—</strong><small>Não calculado · impostos não modelados</small></div>
+      <div className="report-library-groups" aria-label="Relatórios por área">
+        <div className={`report-library-grid ${reportView === "list" ? "is-list" : ""}`}>{visibleReports.map((item) => <button className="report-library-card" key={item.id} type="button" aria-label={`Abrir ${item.title}`} onClick={() => { onSelectReport(item.id); setExpandedEntryId(null); }}>
+          <span className="report-library-card-top"><span className={`report-icon ${item.tone}`}><Icon name={item.icon} size={18} /></span><span className="report-library-group">{item.group}</span></span>
+          <span className="report-library-card-copy"><strong>{item.title}</strong><small>{item.description}</small></span>
+          <span className="report-library-card-foot"><span>{item.usage}</span><b aria-hidden="true">→</b></span>
+        </button>)}
+          {visibleReports.length > 0 && groupFilter === "Todos" && !search && <div className="report-library-card report-library-custom" aria-label="Relatório personalizado">
+            <span className="report-library-card-top"><span className="report-icon report-custom-icon"><Icon name="plus" size={18} /></span><span className="report-library-group">Personalizado</span></span>
+            <span className="report-library-card-copy"><strong>Relatório personalizado</strong><small>Solicite um mapa adaptado às necessidades da sua empresa.</small></span>
+            <span className="report-library-card-foot"><span>Criar seu modelo</span><b aria-hidden="true">→</b></span>
+          </div>}
+        </div>
+        {visibleReports.length === 0 && <div className="panel report-empty-search">Nenhum relatório corresponde aos filtros.</div>}
       </div>
-      <div className="report-overview-grid">
-        <section className="panel category-report-panel">
-          <div className="panel-heading"><div><h2>Receitas e despesas por conta PGC</h2><p>Derivadas dos lançamentos contabilizados no período.</p></div><label className="report-category-filter">Conta<SearchableSelect value={categoryFilter} onChange={setCategoryFilter} ariaLabel="Conta PGC" options={[{ value: "Todas", label: "Todas as contas" }, ...categoryRows.map((row) => ({ value: row.id, label: row.name, keywords: row.kind }))]} /></label></div>
-          <div className="category-report-totals"><div><span>Receitas contabilizadas</span><strong className="income-amount">{currency(overviewIncome)}</strong></div><div><span>Despesas contabilizadas</span><strong className="expense-amount">{currency(overviewExpense)}</strong></div><div><span>Saldo operacional</span><strong>{currency(overviewIncome - overviewExpense)}</strong></div></div>
-          <div className="category-report-list">{categoryRows.filter((row) => categoryFilter === "Todas" || row.id === categoryFilter).map((row) => <div className="category-report-row" key={`${row.kind}:${row.id}`}><span className={`report-category-dot ${row.kind === "Receita" ? "report-income-dot" : "report-expense-dot"}`} /><strong>{row.name}</strong><span>{row.kind}</span><b className={row.kind === "Receita" ? "income-amount" : "expense-amount"}>{currency(row.amount)}</b></div>)}</div>
-          {categoryRows.length === 0 && <div className="empty-report">Não há lançamentos de receitas ou despesas para este período.</div>}
-        </section>
-        <section className="panel report-month-panel"><div className="panel-heading"><div><h2>Evolução mensal</h2><p>Valores contabilizados por mês no período selecionado.</p></div><span className="report-chart-legend"><i className="legend-income" /> Receitas <i className="legend-expense" /> Despesas</span></div><div className="report-month-chart">{monthlyRows.length ? monthlyRows.map(([month, values]) => {
-          const maximum = Math.max(...monthlyRows.flatMap(([, item]) => [item.income, item.expense]), 1);
-          const label = new Intl.DateTimeFormat("pt-AO", { month: "short", year: "2-digit" }).format(new Date(`${month}-01T12:00:00`));
-          return <div className="report-month-column" key={month} title={`${label}: receitas ${currency(values.income)}, despesas ${currency(values.expense)}`}><div className="report-month-bars"><span className="report-month-bar report-month-income" style={{ height: `${Math.max(values.income / maximum * 100, values.income ? 4 : 0)}%` }} /><span className="report-month-bar report-month-expense" style={{ height: `${Math.max(values.expense / maximum * 100, values.expense ? 4 : 0)}%` }} /></div><small>{label}</small></div>;
-        }) : <div className="empty-report">Sem movimento mensal neste período.</div>}</div></section>
-      </div>
-      <div className="report-section-heading"><div><h2>{groupFilter === "Todos" ? "Relatórios disponíveis" : `Relatórios ${groupFilter.toLocaleLowerCase("pt-AO")}`}</h2><p>{visibleReports.length} relatórios · selecione um para consultar os detalhes e exportar.</p></div></div>
-      <div className="reports-grid">{visibleReports.map((item) => <button className="report-card" key={item.id} type="button" onClick={() => { setSelectedReportId(item.id); setExpandedEntryId(null); }}><div className={`report-icon ${item.tone}`}><Icon name={item.icon} size={19} /></div><div className="report-tag">{item.group}</div><h3>{item.title}</h3><p>{item.description}</p><div className="report-card-foot"><span>Consultar relatório</span><b>→</b></div></button>)}</div>
-      {visibleReports.length === 0 && <div className="panel report-empty-search">Nenhum relatório corresponde à pesquisa.</div>}
-    </> : <>
+    </> : <div className="report-detail-scroll">
       <div className="report-detail-heading">
-        <div><PageBackLink label="Voltar aos relatórios" onClick={() => { setSelectedReportId(null); setExpandedEntryId(null); }} /><span className="report-tag">{report.group}</span><h2>{report.title}</h2><p>{report.description}</p></div>
+        <div><PageBackLink label="Voltar aos relatórios" onClick={() => { onSelectReport(null); setExpandedEntryId(null); }} /><span className="report-tag">{report.group}</span><h2>{report.title}</h2><p>{report.description}</p></div>
         <div className="report-actions"><button className="button button-outline" type="button" onClick={() => window.print()}><Icon name="receipt" size={16} /> Imprimir / PDF</button><button className="button button-primary" type="button" onClick={exportCurrentReport}><Icon name="download" size={16} /> Exportar Excel (CSV)</button></div>
       </div>
-      <div className="report-document-meta"><span><strong>Entidade</strong> Kima Finance · Empresa demonstrativa</span><span><strong>Exercício</strong> {exercise === "Todos" ? "Todos" : exercise}</span><span><strong>Período</strong> {reportPeriodLabel}</span><span><strong>Gerado em</strong> {formatReportDate(today)}</span></div>
+      <section className="reports-controls report-detail-controls" aria-label="Filtros do relatório">
+        <div className="reports-filter-main">
+          <label>Exercício<SearchableSelect value={exercise} onChange={setExercise} ariaLabel="Exercício" options={[{ value: "Todos", label: "Todos os exercícios" }, ...availableYears.map((year) => ({ value: year, label: year }))]} /></label>
+          <ReportDateRangePicker startDate={displayedStartDate} endDate={displayedEndDate} onSelect={(start, end) => { setCustomStart(start); setCustomEnd(end); setPeriod("Personalizado"); }} />
+          <div className="report-date-presets" role="group" aria-label="Atalhos de período">
+            <button type="button" className={period === "Todo o período" ? "active" : ""} aria-pressed={period === "Todo o período"} onClick={() => setPeriod("Todo o período")}>Todo o período</button>
+            <button type="button" className={period === "Este mês" ? "active" : ""} aria-pressed={period === "Este mês"} onClick={() => setPeriod("Este mês")}>Este mês</button>
+            <button type="button" className={period === "Este ano" ? "active" : ""} aria-pressed={period === "Este ano"} onClick={() => setPeriod("Este ano")}>Este ano</button>
+          </div>
+          <span className="reports-range-label"><Icon name="calendar" size={15} /> {reportPeriodLabel}</span>
+        </div>
+        {!validRange && <p className="report-range-error">A data inicial deve ser anterior ou igual à data final, e o intervalo deve coincidir com o exercício escolhido.</p>}
+      </section>
+      <div className="report-document-meta"><span><strong>Exercício</strong> {exercise === "Todos" ? "Todos" : exercise}</span><span><strong>Período</strong> {reportPeriodLabel}</span></div>
       {renderReportDetails()}
       {selectedEntry && <section className="panel report-origin-entry"><div className="panel-heading"><div><h2>Detalhe do lançamento · {selectedEntry.documentNumber}</h2><p>{formatReportDate(selectedEntry.date)} · {selectedEntry.journal} · {selectedEntry.description}</p></div><button className="button button-outline button-small" type="button" onClick={() => setExpandedEntryId(null)}>Fechar</button></div><ReportTable headers={["Conta", "Designação", "Débito", "Crédito"]} rows={selectedEntry.lines.map((line) => [line.accountCode, accountName(line.accountCode), currency(line.debit), currency(line.credit)])} /></section>}
       <p className="report-data-note">Relatório demonstrativo. Os mapas contabilísticos consideram apenas lançamentos contabilizados; os movimentos de tesouraria são apresentados a partir do extrato financeiro associado.</p>
-    </>}
+    </div>}
   </div>;
 }
 
-export default function Home() {
+let cachedCompanyData: {
+  userId: string;
+  companyId: string;
+  teamId?: string;
+  journalEntries: JournalEntry[];
+  diaries: AccountingJournal[];
+  financeAccounts: FinanceAccount[];
+  financeDues: FinanceDue[];
+  financeMovements: FinanceMovement[];
+  contacts: Contact[];
+  journalAccounts: JournalAccount[];
+  settings: AppSettings;
+  accountants: TeamMember[];
+} | null = null;
+
+export default function Home({ routeSegments }: { routeSegments: string[] }) {
   const router = useRouter();
-  const [page, setPage] = useState("Dashboard");
+  const page = getAppPageFromSegments(routeSegments) ?? "Dashboard";
+  const setPage = (nextPage: string) => {
+    const route = getAppPageRoute(nextPage);
+    if (route) router.push(route);
+  };
+  const accountingView = getAccountingViewFromSegments(routeSegments);
+  const financeView = getFinanceViewFromSegments(routeSegments);
+  const selectedReportId = getReportIdFromSegments(routeSegments);
+  const selectedConfigurationId = getConfigurationIdFromSegments(routeSegments);
+  const selectedContactIdentifier = getContactIdentifierFromSegments(routeSegments);
+  const selectedContactTab = getContactTabFromSegments(routeSegments);
+  const navigateToContact = useCallback((identifier: { kind: "id" | "name"; value: string }, tab: ContactProfileTab) => {
+    router.push(getContactProfileRoute(identifier, tab));
+  }, [router]);
+  const closeContactProfile = useCallback(() => {
+    router.push("/contactos");
+  }, [router]);
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState("Este mês");
-  const [journalEntries, setJournalEntries] = useState([...initialJournalEntries, ...initialDueJournalEntries]);
-  const [diaries, setDiaries] = useState(initialJournals);
-  const [financeAccounts, setFinanceAccounts] = useState(initialFinanceAccounts);
-  const [financeDues, setFinanceDues] = useState(initialFinanceDues);
-  const [financeMovements, setFinanceMovements] = useState(initialFinanceMovements);
-  const [contacts, setContacts] = useState(initialContacts);
-  const [journalAccounts, setJournalAccounts] = useState<JournalAccount[]>(initialJournalAccounts);
-  const [accountants, setAccountants] = useState<TeamMember[]>([]);
-  const [companyTeamId, setCompanyTeamId] = useState<string | undefined>(undefined);
-  const [settings, setSettings] = useState(initialSettings);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [authReady, setAuthReady] = useState(false);
-  const [authUser, setAuthUser] = useState<AppSession | null>(null);
+  const cachedUser = getCachedSession();
+  const matchingCache = cachedUser && cachedCompanyData?.userId === cachedUser.id ? cachedCompanyData : null;
+  const [journalEntries, setJournalEntries] = useState(matchingCache ? matchingCache.journalEntries : [...initialJournalEntries, ...initialDueJournalEntries]);
+  const [diaries, setDiaries] = useState(matchingCache ? matchingCache.diaries : initialJournals);
+  const [financeAccounts, setFinanceAccounts] = useState(matchingCache ? matchingCache.financeAccounts : initialFinanceAccounts);
+  const [financeDues, setFinanceDues] = useState(matchingCache ? matchingCache.financeDues : initialFinanceDues);
+  const [financeMovements, setFinanceMovements] = useState(matchingCache ? matchingCache.financeMovements : initialFinanceMovements);
+  const [contacts, setContacts] = useState(matchingCache ? matchingCache.contacts : initialContacts);
+  const [journalAccounts, setJournalAccounts] = useState<JournalAccount[]>(matchingCache ? matchingCache.journalAccounts : initialJournalAccounts);
+  const [accountants, setAccountants] = useState<TeamMember[]>(matchingCache ? matchingCache.accountants : []);
+  const [accountantInviteLink, setAccountantInviteLink] = useState("");
+  const [companyTeamId, setCompanyTeamId] = useState<string | undefined>(matchingCache?.teamId);
+  const [settings, setSettings] = useState(matchingCache ? matchingCache.settings : initialSettings);
+  const [sessionReady, setSessionReady] = useState(Boolean(matchingCache));
+  const [authReady, setAuthReady] = useState(Boolean(cachedUser));
+  const [authUser, setAuthUser] = useState<AppSession | null>(cachedUser);
   const [storageError, setStorageError] = useState("");
-  const journalSequence = useRef(initialJournalEntries.length + initialDueJournalEntries.length);
-  const diarySequence = useRef(0);
-  const financeAccountSequence = useRef(0);
-  const financeMovementSequence = useRef(initialFinanceMovements.length);
-  const contactSequence = useRef(initialContacts.length);
-  const companyIdRef = useRef<string | null>(null);
-  const teamIdRef = useRef<string | null>(null);
+  const journalSequence = useRef(matchingCache ? getHighestSequence(matchingCache.journalEntries, "entry-") : initialJournalEntries.length + initialDueJournalEntries.length);
+  const diarySequence = useRef(matchingCache ? getHighestSequence(matchingCache.diaries, "journal-custom-") : 0);
+  const financeAccountSequence = useRef(matchingCache ? getHighestSequence(matchingCache.financeAccounts, "finance-account-") : 0);
+  const financeMovementSequence = useRef(matchingCache ? getHighestSequence(matchingCache.financeMovements, "finance-movement-") : initialFinanceMovements.length);
+  const contactSequence = useRef(matchingCache ? getHighestSequence(matchingCache.contacts, "contact-") : initialContacts.length);
+  const companyIdRef = useRef<string | null>(matchingCache?.companyId ?? null);
+  const teamIdRef = useRef<string | null>(matchingCache?.teamId ?? null);
   const syncedSnapshotRef = useRef<{
     settings: string;
     accounts: Map<string, string>;
@@ -3647,7 +4452,20 @@ export default function Home() {
     movements: Map<string, string>;
     entries: Map<string, string>;
     ledgerAccounts: Map<string, string>;
-  } | null>(null);
+  } | null>(
+    matchingCache
+      ? {
+          settings: JSON.stringify(matchingCache.settings),
+          accounts: new Map(matchingCache.financeAccounts.map((item) => [item.id, JSON.stringify(item)])),
+          contacts: new Map(matchingCache.contacts.map((item) => [item.id, JSON.stringify(item)])),
+          diaries: new Map(matchingCache.diaries.map((item) => [item.id, JSON.stringify(item)])),
+          dues: new Map(matchingCache.financeDues.map((item) => [item.id, JSON.stringify(item)])),
+          movements: new Map(matchingCache.financeMovements.map((item) => [item.id, JSON.stringify(item)])),
+          entries: new Map(matchingCache.journalEntries.map((item) => [item.id, JSON.stringify(item)])),
+          ledgerAccounts: new Map(matchingCache.journalAccounts.map((item) => [item.code, JSON.stringify(item)])),
+        }
+      : null,
+  );
   const makeEntityId = (prefix: string, seq: number) => {
     const companyPrefix = companyIdRef.current ? `${companyIdRef.current.slice(0, 8)}-` : "";
     return `${companyPrefix}${prefix}${seq}`.slice(0, 36);
@@ -3683,6 +4501,7 @@ export default function Home() {
   }, [router]);
   useEffect(() => {
     if (!authReady || !authUser) return;
+    if (cachedCompanyData?.userId === authUser.id) return;
     let active = true;
     loadOrBootstrapCompany(authUser.id, {
       settings: {
@@ -3776,6 +4595,21 @@ export default function Home() {
     const synced = syncedSnapshotRef.current;
     if (!sessionReady || !authUser || !companyId || !synced) return;
 
+    cachedCompanyData = {
+      userId: authUser.id,
+      companyId,
+      teamId: companyTeamId,
+      journalEntries,
+      diaries,
+      financeAccounts,
+      financeDues,
+      financeMovements,
+      contacts,
+      journalAccounts,
+      settings,
+      accountants,
+    };
+
     const teamId = teamIdRef.current ?? undefined;
     const tasks: Promise<unknown>[] = [];
 
@@ -3867,7 +4701,7 @@ export default function Home() {
         const message = "Não foi possível guardar as alterações no Appwrite.";
         if (storageError !== message) startTransition(() => setStorageError(message));
       });
-  }, [sessionReady, authUser, journalEntries, diaries, financeAccounts, financeDues, financeMovements, contacts, journalAccounts, settings, storageError]);
+  }, [sessionReady, authUser, companyTeamId, accountants, journalEntries, diaries, financeAccounts, financeDues, financeMovements, contacts, journalAccounts, settings, storageError]);
   const saveLedgerAccount = (account: JournalAccount): string | null => {
     if (journalAccounts.some((item) => item.code === account.code)) {
       return `Já existe uma conta com o código ${account.code}.`;
@@ -3883,16 +4717,21 @@ export default function Home() {
     const email = draft.email.trim().toLowerCase();
     if (!name) return "Indique o nome do contabilista.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Indique um e-mail válido.";
-    if (accountants.some((accountant) => accountant.email.toLowerCase() === email)) {
-      return "Já existe um membro ou convite com este e-mail.";
-    }
     const companyId = companyIdRef.current;
     if (!companyId || !authUser) return "Empresa ainda não carregada.";
     try {
       const teamId = await ensureCompanyTeam(companyId, settings.company.name, authUser.id, teamIdRef.current ?? undefined);
       teamIdRef.current = teamId;
       startTransition(() => setCompanyTeamId(teamId));
-      await inviteCompanyAccountant(teamId, name, email);
+      const jwt = await getAppwriteJwt();
+      const response = await fetch("/api/accountants/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ companyId, name, email }),
+      });
+      const data = await response.json() as { error?: string; link?: string };
+      if (!response.ok) throw new Error(data.error || "Não foi possível criar o convite.");
+      if (data.link) setAccountantInviteLink(data.link);
       const members = await listCompanyTeamMembers(teamId);
       startTransition(() => setAccountants(members));
       return null;
@@ -3901,10 +4740,41 @@ export default function Home() {
       return error instanceof Error ? error.message : "Não foi possível enviar o convite pelo Appwrite Teams.";
     }
   };
+  const manageAccountant = async (email: string, action: "activate" | "disable"): Promise<string | null> => {
+    const companyId = companyIdRef.current;
+    if (!companyId) return "Empresa ainda não carregada.";
+    try {
+      const jwt = await getAppwriteJwt();
+      const response = await fetch("/api/accountants/manage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ companyId, collaboratorId: email, action }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Não foi possível alterar o estado do contabilista.");
+      setAccountants((current) => current.map((member) =>
+        member.email.toLowerCase() === email.toLowerCase()
+          ? { ...member, confirm: action === "activate" }
+          : member,
+      ));
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : "Não foi possível alterar o estado do contabilista.";
+    }
+  };
   const removeAccountant = async (membershipId: string): Promise<string | null> => {
     const teamId = teamIdRef.current;
     if (!teamId) return "Equipa não encontrada.";
     try {
+      const member = accountants.find((item) => item.id === membershipId);
+      if (member && companyIdRef.current) {
+        const jwt = await getAppwriteJwt();
+        await fetch("/api/accountants/manage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+          body: JSON.stringify({ companyId: companyIdRef.current, collaboratorId: member.email, action: "remove" }),
+        });
+      }
       await removeCompanyMember(teamId, membershipId);
       setAccountants((current) => current.filter((member) => member.id !== membershipId));
       return null;
@@ -4333,6 +5203,7 @@ export default function Home() {
   };
   const logout = async () => {
     try {
+      cachedCompanyData = null;
       await signOutCurrentSession();
       router.replace("/login");
     } catch (error) {
@@ -4340,22 +5211,58 @@ export default function Home() {
       setStorageError("Não foi possível terminar a sessão neste browser. Tente novamente.");
     }
   };
-  if (!authReady || !sessionReady || !authUser) {
-    return <main className="app-loading" role="status">A carregar o Kima Finance...</main>;
+  if (!authReady || !authUser) {
+    return (
+      <main className="app-loading-shell" role="status" aria-label="A verificar sessão no Kima Finance">
+        <aside className="skeleton-sidebar" aria-hidden="true">
+          <div className="skeleton-shimmer skeleton-brand" />
+          <div className="skeleton-shimmer skeleton-nav-item" />
+          <div className="skeleton-shimmer skeleton-nav-item" />
+          <div className="skeleton-shimmer skeleton-nav-item" />
+          <div className="skeleton-shimmer skeleton-nav-item" />
+          <div className="skeleton-shimmer skeleton-nav-item" />
+        </aside>
+        <section className="skeleton-main" aria-hidden="true">
+          <div className="skeleton-shimmer skeleton-topbar" />
+          <div className="skeleton-kpis">
+            <div className="skeleton-shimmer skeleton-kpi-card" />
+            <div className="skeleton-shimmer skeleton-kpi-card" />
+            <div className="skeleton-shimmer skeleton-kpi-card" />
+            <div className="skeleton-shimmer skeleton-kpi-card" />
+          </div>
+          <div className="skeleton-shimmer skeleton-panel" />
+        </section>
+      </main>
+    );
   }
   return (
     <LedgerAccountsContext.Provider value={journalAccounts}>
     <div className={`app-shell${page === "Dashboard" || page === "Contabilidade" || page === "Financeiro" || page === "Relatórios" || page === "Clientes e fornecedores" || page === "Configurações" ? " dashboard-aurora" : ""}`}>
-      <Sidebar active={page} companyName={settings.company.name} user={authUser} onNavigate={setPage} onLogout={logout} />
+      <Sidebar active={page} companyName={settings.company.name} user={authUser} onLogout={logout} />
       <main className="main-area">
         <Header page={page} companyName={settings.company.name} query={query} user={authUser} journalEntries={journalEntries} movements={financeMovements} dues={financeDues} contacts={contacts} onQuery={setQuery} onNavigate={setPage} onLogout={logout} />
-        <div className={`page-content${page === "Dashboard" || page === "Contabilidade" || page === "Financeiro" || page === "Relatórios" || page === "Clientes e fornecedores" || page === "Configurações" ? " dashboard-aurora" : ""}${page === "Contabilidade" ? " accounting-page-content" : ""}`}>
-          {page === "Dashboard" && <Dashboard accounts={financeAccounts} dues={financeDues} movements={financeMovements} journalEntries={journalEntries} query={query} period={period} userName={authUser.name} onPeriod={setPeriod} onNavigate={setPage} />}
-          {page === "Contabilidade" && <AccountingPage userId={authUser.id} teamId={companyTeamId} journalEntries={journalEntries} diaries={diaries} accounting={settings.accounting} onSaveJournal={saveJournalEntry} onReverseJournal={reverseJournalEntry} onSaveDiary={saveDiary} onToggleDiary={toggleDiary} />}
-          {page === "Financeiro" && <FinancePage accounts={financeAccounts} dues={financeDues} movements={financeMovements} journalEntries={journalEntries} contacts={contacts} onAddAccount={(account) => saveFinanceAccount(account)} onEditAccount={(accountId, account) => saveFinanceAccount(account, accountId)} onToggleAccount={toggleFinanceAccount} onTransfer={transferBetweenFinanceAccounts} onSettleDue={settleFinanceDue} onCreateDue={createFinanceDue} onDirectMovement={registerDirectFinanceMovement} />}
-          {page === "Clientes e fornecedores" && <ContactsPage contacts={contacts} dues={financeDues} movements={financeMovements} journalEntries={journalEntries} onSaveContact={saveContact} onToggleContact={toggleContact} onCreateDue={createFinanceDue} />}
-          {page === "Relatórios" && <ReportsPage journalEntries={journalEntries} financeAccounts={financeAccounts} financeDues={financeDues} financeMovements={financeMovements} />}
-          {page === "Configurações" && <SettingsPage settings={settings} diaries={diaries} financeAccounts={financeAccounts} accountants={accountants} onSaveSettings={(nextSettings) => { setSettings(nextSettings); return null; }} onSaveDiary={saveDiary} onToggleDiary={toggleDiary} onSaveFinanceAccount={saveFinanceAccount} onToggleFinanceAccount={toggleFinanceAccount} onAddAccountant={addAccountant} onRemoveAccountant={removeAccountant} onSaveLedgerAccount={saveLedgerAccount} onToggleLedgerAccount={toggleLedgerAccount} />}
+        <div className={`page-content${page === "Dashboard" || page === "Contabilidade" || page === "Financeiro" || page === "Relatórios" || page === "Clientes e fornecedores" || page === "Configurações" ? " dashboard-aurora" : ""}${page === "Contabilidade" ? " accounting-page-content" : ""}${page === "Relatórios" ? " reports-page-content" : ""}`}>
+          {!sessionReady ? (
+            <div className="skeleton-content-stage" role="status" aria-label="A carregar dados da empresa">
+              <div className="skeleton-shimmer skeleton-hero" />
+              <div className="skeleton-kpis">
+                <div className="skeleton-shimmer skeleton-kpi-card" />
+                <div className="skeleton-shimmer skeleton-kpi-card" />
+                <div className="skeleton-shimmer skeleton-kpi-card" />
+                <div className="skeleton-shimmer skeleton-kpi-card" />
+              </div>
+              <div className="skeleton-shimmer skeleton-panel" />
+            </div>
+          ) : (
+            <div className="kima-page-stage" key={page}>
+              {page === "Dashboard" && <Dashboard accounts={financeAccounts} dues={financeDues} movements={financeMovements} journalEntries={journalEntries} query={query} period={period} userName={authUser.name} onPeriod={setPeriod} onNavigate={setPage} />}
+              {page === "Contabilidade" && <AccountingPage userId={authUser.id} teamId={companyTeamId} journalEntries={journalEntries} diaries={diaries} accounting={settings.accounting} view={accountingView} onViewChange={(view) => router.push(ACCOUNTING_VIEW_ROUTES[view])} onSaveJournal={saveJournalEntry} onReverseJournal={reverseJournalEntry} onSaveDiary={saveDiary} onToggleDiary={toggleDiary} />}
+              {page === "Financeiro" && <FinancePage accounts={financeAccounts} dues={financeDues} movements={financeMovements} journalEntries={journalEntries} contacts={contacts} view={financeView} onViewChange={(view) => router.push(FINANCE_VIEW_ROUTES[view])} onAddAccount={(account) => saveFinanceAccount(account)} onEditAccount={(accountId, account) => saveFinanceAccount(account, accountId)} onToggleAccount={toggleFinanceAccount} onTransfer={transferBetweenFinanceAccounts} onSettleDue={settleFinanceDue} onCreateDue={createFinanceDue} onDirectMovement={registerDirectFinanceMovement} />}
+              {page === "Clientes e fornecedores" && <ContactsPage contacts={contacts} dues={financeDues} movements={financeMovements} journalEntries={journalEntries} selectedIdentifier={selectedContactIdentifier} selectedTab={selectedContactTab} onNavigateContact={navigateToContact} onCloseContact={closeContactProfile} onSaveContact={saveContact} onToggleContact={toggleContact} onCreateDue={createFinanceDue} />}
+              {page === "Relatórios" && <ReportsPage journalEntries={journalEntries} financeAccounts={financeAccounts} financeDues={financeDues} financeMovements={financeMovements} selectedReportId={selectedReportId} onSelectReport={(reportId) => router.push(reportId ? `/relatorios/${reportId}` : "/relatorios")} />}
+              {page === "Configurações" && <SettingsPage settings={settings} diaries={diaries} financeAccounts={financeAccounts} accountants={accountants} accountantInviteLink={accountantInviteLink} selectedId={selectedConfigurationId} onSelectOption={(id) => router.push(id ? `/configuracoes/${id}` : "/configuracoes")} onSaveSettings={(nextSettings) => { setSettings(nextSettings); return null; }} onSaveDiary={saveDiary} onToggleDiary={toggleDiary} onSaveFinanceAccount={saveFinanceAccount} onToggleFinanceAccount={toggleFinanceAccount} onAddAccountant={addAccountant} onManageAccountant={manageAccountant} onRemoveAccountant={removeAccountant} onSaveLedgerAccount={saveLedgerAccount} onToggleLedgerAccount={toggleLedgerAccount} />}
+            </div>
+          )}
         </div>
         <footer className="app-footer"><span>© 2025 Kima Finance</span><span>{storageError ? <span className="footer-storage-error">{storageError}</span> : <>Feito para empresas angolanas <b>·</b> <span className="footer-status"><i /> Todos os sistemas operacionais</span></>}</span></footer>
       </main>

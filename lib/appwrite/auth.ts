@@ -28,17 +28,44 @@ function mapAuthError(error: unknown, fallback: string): Error {
   return error instanceof Error ? error : new Error(fallback);
 }
 
+let cachedJwt: { token: string; expiresAt: number } | null = null;
+let cachedSession: AppSession | null = null;
+
+const LOCAL_INVITE_SESSION_KEY = "kima.accountant-session-expires";
+
+export function markLocalInviteSessionValidForSevenDays(): void {
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(LOCAL_INVITE_SESSION_KEY, String(Date.now() + 7 * 24 * 60 * 60 * 1000));
+  }
+}
+
+export function getCachedSession(): AppSession | null {
+  return cachedSession;
+}
+
 export async function getCurrentSession(): Promise<AppSession | null> {
   const { account } = getAppwriteBrowserServices();
   try {
+    if (typeof window !== "undefined") {
+      const expiresAt = Number(window.localStorage.getItem(LOCAL_INVITE_SESSION_KEY) || "0");
+      if (expiresAt > 0 && Date.now() >= expiresAt) {
+        window.localStorage.removeItem(LOCAL_INVITE_SESSION_KEY);
+        await account.deleteSession({ sessionId: "current" }).catch(() => undefined);
+        cachedSession = null;
+        return null;
+      }
+    }
     const user = await account.get();
-    return {
+    const session: AppSession = {
       id: user.$id,
       name: user.name?.trim() || user.email,
       email: user.email,
     };
+    cachedSession = session;
+    return session;
   } catch (error) {
     if (error instanceof AppwriteException && error.code === 401) {
+      cachedSession = null;
       return null;
     }
     throw mapAuthError(error, "Não foi possível verificar a sessão no Appwrite.");
@@ -61,11 +88,13 @@ export async function createAccountAndSignIn(name: string, email: string, passwo
       email: normalizedEmail,
       password,
     });
-    return {
+    const session: AppSession = {
       id: created.$id,
       name: created.name?.trim() || normalizedName,
       email: created.email || normalizedEmail,
     };
+    cachedSession = session;
+    return session;
   } catch (error) {
     throw mapAuthError(error, "Não foi possível criar a conta no Appwrite.");
   }
@@ -81,11 +110,13 @@ export async function signInWithEmail(email: string, password: string): Promise<
       password,
     });
     const user = await account.get();
-    return {
+    const session: AppSession = {
       id: user.$id,
       name: user.name?.trim() || user.email,
       email: user.email,
     };
+    cachedSession = session;
+    return session;
   } catch (error) {
     throw mapAuthError(error, "Não foi possível iniciar sessão no Appwrite.");
   }
@@ -93,6 +124,10 @@ export async function signInWithEmail(email: string, password: string): Promise<
 
 export async function signOutCurrentSession(): Promise<void> {
   cachedJwt = null;
+  cachedSession = null;
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(LOCAL_INVITE_SESSION_KEY);
+  }
   const { account } = getAppwriteBrowserServices();
   try {
     await account.deleteSession({ sessionId: "current" });
@@ -130,8 +165,6 @@ export async function confirmPasswordRecovery(userId: string, secret: string, pa
     throw mapAuthError(error, "Não foi possível redefinir a palavra-passe.");
   }
 }
-
-let cachedJwt: { token: string; expiresAt: number } | null = null;
 
 export async function getAppwriteJwt(): Promise<string> {
   if (cachedJwt && Date.now() < cachedJwt.expiresAt) {

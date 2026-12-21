@@ -47,8 +47,8 @@ async function ensureDatabase() {
   }
 }
 
-async function ensureCollection(collectionId, name) {
-  const permissions = [Permission.create(Role.users())];
+async function ensureCollection(collectionId, name, serverOnly = false) {
+  const permissions = serverOnly ? [] : [Permission.create(Role.users())];
   try {
     await databases.getCollection({ databaseId, collectionId });
     await databases.updateCollection({
@@ -59,7 +59,7 @@ async function ensureCollection(collectionId, name) {
       documentSecurity: true,
       enabled: true,
     });
-    console.log(`✓ Coleção '${collectionId}' atualizada (permissão create para utilizadores autenticados).`);
+    console.log(`✓ Coleção '${collectionId}' atualizada (${serverOnly ? "acesso apenas servidor" : "permissão create para utilizadores autenticados"}).`);
   } catch (err) {
     if (err?.code !== 404) throw err;
     await databases.createCollection({
@@ -367,13 +367,65 @@ const schema = [
     ],
     indexes: [{ key: "by_company", attributes: ["companyId"] }],
   },
+  {
+    id: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_ACCOUNTANT_INVITES || "accountant_invites",
+    name: "Convites de Contabilista",
+    serverOnly: true,
+    attributes: [
+      { key: "companyId", type: "string", size: 64, required: true },
+      { key: "collaboratorId", type: "string", size: 64, required: false },
+      { key: "name", type: "string", size: 160, required: true },
+      { key: "email", type: "string", size: 160, required: true },
+      { key: "role", type: "string", size: 32, required: true },
+      { key: "tokenHash", type: "string", size: 128, required: true },
+      { key: "status", type: "string", size: 24, required: true },
+      { key: "expiresAt", type: "string", size: 40, required: true },
+      { key: "createdByUserId", type: "string", size: 64, required: true },
+      { key: "createdByName", type: "string", size: 160, required: false },
+      { key: "createdAt", type: "string", size: 40, required: true },
+      { key: "acceptedAt", type: "string", size: 40, required: false },
+      { key: "revokedAt", type: "string", size: 40, required: false },
+    ],
+    indexes: [
+      { key: "by_token_hash", attributes: ["tokenHash"] },
+      { key: "by_company_email", attributes: ["companyId", "email"] },
+      { key: "by_company", attributes: ["companyId"] },
+    ],
+  },
+  {
+    id: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_COLLABORATORS || "company_collaborators",
+    name: "Colaboradores da Empresa",
+    serverOnly: true,
+    attributes: [
+      { key: "companyId", type: "string", size: 64, required: true },
+      { key: "name", type: "string", size: 160, required: true },
+      { key: "email", type: "string", size: 160, required: true },
+      { key: "role", type: "string", size: 32, required: true },
+      { key: "permissionsJson", type: "text", required: true },
+      { key: "passwordHash", type: "string", size: 255, required: false },
+      { key: "status", type: "string", size: 24, required: true },
+      { key: "invitedByUserId", type: "string", size: 64, required: true },
+      { key: "invitedAt", type: "string", size: 40, required: true },
+      { key: "activatedAt", type: "string", size: 40, required: false },
+      { key: "disabledAt", type: "string", size: 40, required: false },
+      { key: "removedAt", type: "string", size: 40, required: false },
+      { key: "removedByUserId", type: "string", size: 64, required: false },
+      { key: "lastInviteId", type: "string", size: 64, required: false },
+      { key: "lastLoginAt", type: "string", size: 40, required: false },
+    ],
+    indexes: [
+      { key: "by_company", attributes: ["companyId"] },
+      { key: "by_company_email", attributes: ["companyId", "email"] },
+      { key: "by_email", attributes: ["email"] },
+    ],
+  },
 ];
 
 async function main() {
   console.log("A configurar schema do Kima Finance no Appwrite...");
   await ensureDatabase();
   for (const col of schema) {
-    await ensureCollection(col.id, col.name);
+    await ensureCollection(col.id, col.name, Boolean(col.serverOnly));
     await ensureAttributes(col.id, col.attributes);
     await ensureIndexes(col.id, col.indexes);
   }
