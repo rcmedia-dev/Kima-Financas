@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#031324">
+  <title>Configurações — cinco propostas | Kima Finance</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #e8edf2;
+      --surface: #fff;
+      --surface-soft: #f7f9fb;
+      --surface-blue: #eef5fb;
+      --rail: #031324;
+      --rail-soft: #122a3e;
+      --ink: #102a3d;
+      --body: #365064;
+      --muted: #6d8191;
+      --subtle: #91a1ad;
+      --line: #dce5eb;
+      --line-soft: #eaf0f4;
+      --brand: #1f63a6;
+      --brand-dark: #154d84;
+      --brand-soft: #eaf3fb;
+      --teal: #0d796e;
+      --teal-soft: #e8f5f2;
+      --warning: #9a5a08;
+      --warning-soft: #fff4df;
+      --danger: #a53d36;
+      --danger-soft: #fff0ee;
+      --ring: #72a8dc;
+      --radius: 10px;
+      --shadow: 0 8px 24px rgba(13, 35, 54, .06);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      font-size: 15px;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; min-height: 100%; scroll-behavior: smooth; }
+    body { min-width: 320px; min-height: 100vh; margin: 0; color: var(--body); background: var(--canvas); }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 3px solid var(--ring);
+      outline-offset: 2px;
+    }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    [hidden] { display: none !important; }
+    svg { display: block; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    .prototype-bar {
+      position: sticky;
+      z-index: 20;
+      top: 0;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 8px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .97);
+    }
+    .prototype-id { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+    .prototype-mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--rail);
+      font-size: 15px;
+      font-weight: 750;
+    }
+    .prototype-id-copy { display: grid; gap: 1px; }
+    .prototype-id-copy strong { color: var(--ink); font-size: 13px; }
+    .prototype-id-copy small { color: var(--muted); font-size: 11px; }
+    .prototype-current { min-width: 0; display: grid; gap: 2px; }
+    .prototype-current small { color: var(--muted); font-size: 11px; }
+    .prototype-current strong { overflow: hidden; color: var(--ink); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .prototype-controls { display: flex; align-items: center; gap: 7px; }
+    .prototype-controls button, .variant-dot {
+      min-width: 35px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--body);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .prototype-controls button:hover, .variant-dot:hover { border-color: #aac5dc; background: var(--surface-blue); }
+    .prototype-controls .next-button { border-color: var(--brand); color: #fff; background: var(--brand); }
+    .prototype-controls .next-button:hover { border-color: var(--brand-dark); background: var(--brand-dark); }
+    .prototype-controls .next-button svg { width: 15px; height: 15px; }
+    .variant-count { min-width: 54px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+    .variant-dots { display: flex; align-items: center; gap: 4px; }
+    .variant-dot { width: 29px; min-width: 29px; height: 29px; padding: 0; border-radius: 50%; font-size: 11px; }
+    .variant-dot[aria-current="true"] { border-color: var(--brand); color: #fff; background: var(--brand); }
+
+    .app-shell { min-height: calc(100vh - 58px); display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+    .sidebar {
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      min-height: 590px;
+      display: flex;
+      flex-direction: column;
+      gap: 19px;
+      overflow: hidden;
+      padding: 21px 13px 12px;
+      color: #d8e2eb;
+      background: var(--rail);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; padding: 0 9px; color: #fff; }
+    .brand-mark { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 8px; color: var(--rail); background: #fff; font-size: 18px; font-weight: 800; }
+    .brand strong { font-size: 17px; letter-spacing: -.4px; }
+    .brand small { color: #a7bac9; font-size: 12px; font-weight: 450; }
+    .company-context { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #ffffff1a; border-radius: 8px; background: #ffffff08; }
+    .company-avatar { width: 34px; height: 34px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 8px; color: #154d84; background: #eaf3fb; font-size: 12px; font-weight: 750; }
+    .company-copy { min-width: 0; display: grid; gap: 3px; }
+    .company-copy strong { overflow: hidden; color: #f7fafc; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .company-copy small { color: #a5b8c7; font-size: 11px; }
+    .sidebar-navigation { min-height: 0; flex: 1; overflow-y: auto; }
+    .nav-group { display: grid; gap: 3px; }
+    .nav-group + .nav-group { margin-top: 21px; }
+    .nav-caption { padding: 0 9px 7px; color: #91a8ba; font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .nav-item {
+      width: 100%;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 7px;
+      color: #c3d0db;
+      background: transparent;
+      text-align: left;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .nav-item svg { width: 16px; height: 16px; color: #9ab0c1; }
+    .nav-item:hover { color: #fff; background: #ffffff10; }
+    .nav-item.active { color: #fff; background: #1e5b90; font-weight: 650; }
+    .nav-item.active svg { color: #fff; }
+    .sidebar-bottom { margin-top: auto; padding-top: 10px; border-top: 1px solid #ffffff1c; }
+    .account-row { display: flex; align-items: center; gap: 9px; padding: 7px 5px; }
+    .account-avatar, .top-avatar { width: 32px; height: 32px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; color: #174b65; background: #d8ecf1; font-size: 11px; font-weight: 750; }
+    .account-copy { min-width: 0; display: grid; gap: 3px; }
+    .account-copy strong { color: #f5f8fa; font-size: 11px; }
+    .account-copy small { overflow: hidden; color: #a2b5c3; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+
+    .main-area { min-width: 0; min-height: calc(100vh - 58px); display: flex; flex-direction: column; }
+    .topbar {
+      position: sticky;
+      z-index: 10;
+      top: 58px;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 clamp(18px, 3vw, 40px);
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .breadcrumbs { min-width: 0; display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
+    .breadcrumbs strong { color: var(--ink); font-weight: 650; }
+    .crumb-slash { color: #b6c2ca; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .global-search {
+      width: min(250px, 26vw);
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .global-search svg { width: 15px; height: 15px; }
+    .global-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 12px; }
+    .icon-button {
+      width: 36px;
+      height: 36px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      color: var(--body);
+      background: transparent;
+      cursor: pointer;
+    }
+    .icon-button:hover { border-color: var(--line); background: var(--surface-soft); }
+    .icon-button svg { width: 17px; height: 17px; }
+    .notification-count { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border: 1px solid #fff; border-radius: 50%; background: #d79430; }
+    .top-user { display: flex; align-items: center; gap: 8px; padding-left: 9px; border-left: 1px solid var(--line); }
+    .top-user span { color: var(--ink); font-size: 12px; font-weight: 600; }
+    .top-avatar { width: 30px; height: 30px; }
+    .main-content { width: min(100%, 1480px); flex: 1; margin: 0 auto; padding: 26px clamp(18px, 3vw, 40px) 36px; }
+    .page-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    .page-title h1 { margin: 0; color: var(--ink); font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.035em; line-height: 1.15; }
+    .page-title p { max-width: 62ch; margin: 7px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .page-title .title-meta { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid #d6e5f1; border-radius: 7px; color: #275b83; background: #f3f8fc; font-size: 11px; font-weight: 650; white-space: nowrap; }
+    .page-title .title-meta svg { width: 14px; height: 14px; }
+    .button {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--body);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+    .button:hover { border-color: #b4cada; background: var(--surface-blue); }
+    .button-primary { border-color: var(--brand); color: #fff; background: var(--brand); }
+    .button-primary:hover { border-color: var(--brand-dark); color: #fff; background: var(--brand-dark); }
+    .button svg { width: 15px; height: 15px; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .panel-heading h2, .panel-heading h3 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 680; }
+    .panel-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .eyebrow { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .055em; }
+    .tag { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 20px; color: #24675e; background: var(--teal-soft); font-size: 11px; font-weight: 650; }
+    .tag-dot { width: 6px; height: 6px; border-radius: 50%; background: #278575; }
+    .search-field {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--muted);
+      background: var(--surface);
+    }
+    .search-field:focus-within { border-color: #83aecd; box-shadow: 0 0 0 3px #4e8fbd1b; }
+    .search-field svg { width: 15px; height: 15px; }
+    .search-field input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 12px; }
+    .search-field input::placeholder { color: #899ba8; }
+    .group-label { margin: 17px 0 5px; color: #738a9a; font-size: 10px; font-weight: 700; letter-spacing: .045em; text-transform: uppercase; }
+    .settings-list { display: grid; gap: 4px; }
+    .setting-row {
+      width: 100%;
+      min-width: 0;
+      min-height: 54px;
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 9px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      color: var(--body);
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+    }
+    .setting-row:hover { border-color: var(--line-soft); background: var(--surface-soft); }
+    .setting-row[aria-current="true"] { border-color: #d3e2ef; background: #f0f6fb; }
+    .setting-icon { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line-soft); border-radius: 7px; color: #32678e; background: #f5f9fc; }
+    .setting-icon svg { width: 16px; height: 16px; }
+    .setting-copy { min-width: 0; display: grid; gap: 3px; }
+    .setting-copy strong { color: var(--ink); font-size: 12px; font-weight: 650; }
+    .setting-copy small { overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.35; text-overflow: ellipsis; }
+    .setting-arrow { color: #7d93a2; font-size: 16px; }
+    .setting-meta { color: var(--muted); font-size: 10px; white-space: nowrap; }
+    .setting-item { min-width: 0; }
+    .detail-panel { min-width: 0; padding: 18px; }
+    .detail-panel:empty { display: none; }
+    .detail-empty { min-height: 175px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; padding: 20px; color: var(--muted); text-align: center; }
+    .detail-empty strong { color: var(--ink); font-size: 13px; }
+    .detail-empty p { max-width: 37ch; margin: 0; font-size: 12px; line-height: 1.5; }
+    .detail-empty-mark { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 2px; border-radius: 8px; color: var(--brand); background: var(--brand-soft); }
+    .detail-empty-mark svg { width: 17px; height: 17px; }
+    .detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-bottom: 13px; border-bottom: 1px solid var(--line-soft); }
+    .detail-top h2 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+    .detail-top p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .detail-top .eyebrow { display: block; margin-bottom: 5px; }
+    .detail-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 13px; padding: 10px 11px; border: 1px solid #d8e7f2; border-radius: 7px; color: #42657d; background: #f5f9fc; font-size: 11px; line-height: 1.45; }
+    .detail-note svg { width: 15px; height: 15px; color: #2f719a; }
+    .demo-form { display: grid; gap: 13px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+    .field { min-width: 0; display: grid; gap: 6px; color: #395366; font-size: 11px; font-weight: 650; }
+    .field.wide { grid-column: 1 / -1; }
+    .field input, .field select {
+      width: 100%;
+      min-width: 0;
+      height: 38px;
+      padding: 0 10px;
+      border: 1px solid #cbd9e2;
+      border-radius: 6px;
+      color: var(--ink);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 450;
+    }
+    .field input::placeholder { color: #8799a6; }
+    .toggle-list { display: grid; gap: 7px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 12px; border: 1px solid var(--line-soft); border-radius: 7px; background: var(--surface-soft); cursor: pointer; }
+    .toggle-row > span { display: grid; gap: 3px; }
+    .toggle-row strong { color: var(--ink); font-size: 12px; }
+    .toggle-row small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+    .switch { width: 37px; height: 21px; position: relative; flex: 0 0 auto; }
+    .switch input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .switch-track { position: absolute; inset: 0; border-radius: 20px; background: #aab9c4; transition: background .15s; }
+    .switch-track::after { content: ""; width: 15px; height: 15px; position: absolute; top: 3px; left: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #102a3d30; transition: transform .15s; }
+    .switch input:checked + .switch-track { background: var(--teal); }
+    .switch input:checked + .switch-track::after { transform: translateX(16px); }
+    .switch input:focus-visible + .switch-track { outline: 3px solid var(--ring); outline-offset: 2px; }
+    .form-feedback { min-height: 18px; color: var(--teal); font-size: 11px; line-height: 1.45; }
+    .form-feedback.is-error { color: var(--danger); }
+    .form-actions { display: flex; justify-content: space-between; gap: 9px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+    .form-actions-end { display: flex; justify-content: flex-end; gap: 8px; }
+    .local-only { color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .empty-filter { margin: 12px 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .empty-filter button { padding: 0; border: 0; color: var(--brand); background: transparent; font-size: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+    .variant-view { animation: view-in .2s ease-out both; }
+    @keyframes view-in { from { opacity: .65; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .variant-overview { display: grid; grid-template-columns: minmax(0, 1fr) 278px; align-items: start; gap: 16px; }
+    .overview-main { min-width: 0; }
+    .company-strip { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 13px; padding: 13px 15px; border: 1px solid #d9e6ef; border-radius: 8px; background: #f7fbfd; }
+    .company-strip-copy { min-width: 0; display: flex; align-items: center; gap: 11px; }
+    .company-strip-mark { width: 37px; height: 37px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 8px; color: #fff; background: var(--brand); font-size: 13px; font-weight: 750; }
+    .company-strip-copy > span:last-child { min-width: 0; display: grid; gap: 3px; }
+    .company-strip-copy strong { overflow: hidden; color: var(--ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .company-strip-copy small { color: var(--muted); font-size: 11px; }
+    .company-strip-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+    .overview-directory { padding: 14px; }
+    .overview-directory .search-field { margin: 12px 0 2px; }
+    .overview-aside { display: grid; gap: 12px; }
+    .exercise-panel, .help-panel { padding: 14px; }
+    .exercise-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 11px; }
+    .exercise-line strong { color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .exercise-line span { color: var(--muted); }
+    .help-panel { display: flex; align-items: flex-start; gap: 10px; border-color: #dce8f0; background: #f8fbfd; }
+    .help-mark { width: 28px; height: 28px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 7px; color: #28678d; background: #e6f1f8; }
+    .help-mark svg { width: 15px; height: 15px; }
+    .help-panel strong { display: block; color: var(--ink); font-size: 11px; }
+    .help-panel p { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .expanded-groups { padding: 14px; }
+    .expanded-group + .expanded-group { margin-top: 13px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+    .expanded-group .group-label { margin-top: 0; }
+    .expanded-group .setting-row { min-height: 48px; }
+    .inline-detail { margin: 4px 0 8px 43px; border-left: 2px solid #c9ddec; }
+    .inline-detail .detail-panel { padding: 14px; }
+    .detail-panel.compact { padding: 14px; }
+
+    .variant-directory { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); align-items: start; gap: 15px; }
+    .directory-index { position: sticky; top: 136px; padding: 13px 10px; }
+    .directory-index .panel-heading { padding: 0 4px; }
+    .directory-index .group-label { padding: 0 7px; }
+    .directory-index .setting-row { grid-template-columns: 30px minmax(0, 1fr) 12px; min-height: 50px; gap: 8px; padding: 6px; }
+    .directory-index .setting-icon { width: 28px; height: 28px; }
+    .directory-index .setting-copy small { display: none; }
+    .directory-main { min-width: 0; display: grid; gap: 13px; }
+    .directory-intro { padding: 17px 18px; }
+    .directory-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 11px; }
+    .directory-summary strong { color: var(--ink); font-size: 12px; }
+    .directory-intro h2 { margin: 6px 0 0; color: var(--ink); font-size: 18px; }
+    .directory-intro p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .directory-preview { min-height: 220px; }
+
+    .variant-hub { display: grid; gap: 15px; }
+    .hub-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 18px 20px; border: 1px solid #cbdce8; border-radius: 9px; background: #fff; }
+    .hub-identity { min-width: 0; display: flex; align-items: center; gap: 15px; }
+    .hub-monogram { width: 54px; height: 54px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 11px; color: #fff; background: var(--rail); font-size: 18px; font-weight: 750; }
+    .hub-identity h2 { margin: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 19px; letter-spacing: -.025em; }
+    .hub-identity p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .hub-context { min-width: 205px; padding-left: 19px; border-left: 1px solid var(--line); }
+    .hub-context small { display: block; color: var(--muted); font-size: 10px; }
+    .hub-context strong { display: block; margin-top: 5px; color: var(--ink); font-size: 15px; }
+    .hub-layout { display: grid; grid-template-columns: minmax(250px, .82fr) minmax(0, 1.18fr); align-items: start; gap: 15px; }
+    .hub-index { padding: 13px 12px; }
+    .hub-index .group-label { margin-top: 13px; }
+    .hub-index .setting-row { min-height: 47px; grid-template-columns: 29px minmax(0, 1fr) 12px; gap: 8px; padding: 5px; }
+    .hub-index .setting-icon { width: 27px; height: 27px; }
+    .hub-detail { min-height: 240px; }
+    .hub-overview { padding: 18px; }
+    .hub-overview h3 { margin: 0; color: var(--ink); font-size: 15px; }
+    .hub-overview > p { max-width: 54ch; margin: 6px 0 15px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .hub-routes { display: grid; gap: 0; }
+    .hub-route { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+    .hub-route > span { display: grid; gap: 3px; }
+    .hub-route strong { color: var(--ink); font-size: 12px; }
+    .hub-route small { color: var(--muted); font-size: 11px; }
+    .hub-route button { border: 0; color: var(--brand); background: transparent; font-size: 11px; font-weight: 650; cursor: pointer; }
+
+    .variant-matrix { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(290px, .7fr); align-items: start; gap: 14px; }
+    .matrix-panel { overflow: hidden; }
+    .matrix-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 15px; border-bottom: 1px solid var(--line-soft); }
+    .matrix-toolbar h2 { margin: 0; color: var(--ink); font-size: 14px; }
+    .matrix-toolbar p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .matrix-scroll { overflow-x: auto; }
+    .matrix-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .matrix-table th { padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--muted); background: var(--surface-soft); font-size: 10px; font-weight: 700; }
+    .matrix-table td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); color: var(--body); font-size: 11px; vertical-align: middle; }
+    .matrix-table tr:last-child td { border-bottom: 0; }
+    .matrix-table td strong { color: var(--ink); font-size: 11px; }
+    .matrix-table .area-cell { display: flex; align-items: center; gap: 8px; }
+    .matrix-table .setting-icon { width: 27px; height: 27px; }
+    .matrix-open { padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--brand); background: #fff; font-size: 10px; font-weight: 650; cursor: pointer; }
+    .matrix-open:hover { border-color: #a9c5db; background: var(--brand-soft); }
+    .matrix-detail { position: sticky; top: 136px; min-height: 220px; }
+    .matrix-empty { padding: 28px 18px; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+    .matrix-filter-row { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); }
+    .matrix-filter-row .search-field { flex: 1; }
+
+    .variant-document { display: grid; grid-template-columns: 205px minmax(0, 1fr); align-items: start; gap: 16px; }
+    .document-anchors { position: sticky; top: 136px; display: grid; gap: 2px; padding: 12px 9px; }
+    .document-anchors strong { padding: 3px 8px 8px; color: var(--ink); font-size: 12px; }
+    .document-anchor { min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 6px; color: var(--body); background: transparent; text-align: left; font-size: 11px; cursor: pointer; }
+    .document-anchor:hover, .document-anchor[aria-current="true"] { color: var(--brand-dark); background: var(--brand-soft); }
+    .document-anchor svg { width: 14px; height: 14px; }
+    .document-content { min-width: 0; display: grid; gap: 11px; }
+    .document-intro { padding: 15px 17px; }
+    .document-intro .search-field { max-width: 430px; margin-top: 11px; }
+    .document-intro h2 { margin: 0; color: var(--ink); font-size: 16px; }
+    .document-intro p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .document-section { scroll-margin-top: 145px; padding: 14px 16px; }
+    .document-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+    .document-section-heading h3 { margin: 0; color: var(--ink); font-size: 13px; }
+    .document-section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+    .document-section .setting-row { min-height: 44px; margin-top: 4px; padding-left: 0; }
+    .document-section .setting-icon { width: 27px; height: 27px; }
+
+    .app-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px clamp(18px, 3vw, 40px) 18px; color: #718493; font-size: 10px; }
+    .app-footer span:last-child { display: inline-flex; align-items: center; gap: 6px; }
+    .footer-dot { width: 6px; height: 6px; border-radius: 50%; background: #379480; }
+    .toast {
+      position: fixed;
+      z-index: 50;
+      right: 22px;
+      bottom: 20px;
+      max-width: min(380px, calc(100vw - 32px));
+      padding: 12px 15px;
+      border: 1px solid #cbdce7;
+      border-radius: 8px;
+      color: var(--ink);
+      background: #fff;
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .toast[data-kind="error"] { border-color: #ebcfca; color: var(--danger); background: #fffaf9; }
+    .popover {
+      position: absolute;
+      z-index: 30;
+      top: 54px;
+      right: 18px;
+      width: min(290px, calc(100vw - 32px));
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+      box-shadow: 0 12px 28px rgba(13, 35, 54, .13);
+    }
+    .popover strong { display: block; color: var(--ink); font-size: 12px; }
+    .popover p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .demo-disclaimer { margin: 0 0 13px; padding: 8px 10px; border: 1px solid #e8e1ca; border-radius: 6px; color: #705b2e; background: #fffaf0; font-size: 10px; line-height: 1.4; }
+
+    @media (max-width: 1180px) {
+      .app-shell { grid-template-columns: 210px minmax(0, 1fr); }
+      .sidebar { padding-right: 10px; padding-left: 10px; }
+      .variant-overview { grid-template-columns: minmax(0, 1fr) 240px; }
+      .variant-matrix { grid-template-columns: minmax(0, 1fr); }
+      .matrix-detail { position: static; }
+    }
+    @media (max-width: 920px) {
+      .prototype-id { min-width: auto; }
+      .prototype-current { flex: 1; }
+      .prototype-dots { display: none; }
+      .app-shell { grid-template-columns: 72px minmax(0, 1fr); }
+      .sidebar { align-items: center; padding: 17px 8px 10px; }
+      .brand { padding: 0; }
+      .brand strong, .brand small, .company-context, .nav-caption, .nav-item span, .account-copy { display: none; }
+      .nav-item { width: 42px; justify-content: center; padding: 0; }
+      .nav-item svg { width: 18px; height: 18px; }
+      .sidebar-navigation { width: 100%; }
+      .nav-group { justify-items: center; }
+      .sidebar-bottom { width: 100%; }
+      .account-row { justify-content: center; }
+      .variant-overview { grid-template-columns: minmax(0, 1fr); }
+      .overview-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .directory-index { position: static; }
+      .directory-preview { min-height: 170px; }
+      .hub-layout { grid-template-columns: minmax(0, 1fr); }
+      .hub-index { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
+      .hub-index .panel-heading { grid-column: 1 / -1; }
+      .hub-index .group-label { display: none; }
+      .hub-header { grid-template-columns: minmax(0, 1fr); }
+      .hub-context { min-width: 0; padding: 10px 0 0; border-top: 1px solid var(--line); border-left: 0; }
+      .matrix-detail { min-height: 0; }
+    }
+    @media (max-width: 700px) {
+      html, body { min-width: 320px; }
+      .prototype-bar { min-height: 54px; gap: 10px; padding: 7px 10px; }
+      .prototype-id-copy { display: none; }
+      .prototype-id { min-width: 30px; }
+      .prototype-mark { width: 28px; height: 28px; }
+      .prototype-current small { font-size: 10px; }
+      .prototype-current strong { max-width: 150px; font-size: 12px; }
+      .prototype-controls { gap: 4px; }
+      .prototype-controls button { min-width: 34px; height: 32px; padding: 0 8px; }
+      .prototype-controls .previous-label { display: none; }
+      .variant-count { min-width: 44px; font-size: 11px; }
+      .app-shell { min-height: calc(100vh - 54px); display: flex; flex-direction: column; }
+      .sidebar { position: static; height: auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 10px; }
+      .brand { width: 30px; }
+      .brand-mark { width: 28px; height: 28px; }
+      .sidebar-navigation { min-width: 0; overflow: auto hidden; }
+      .nav-group { width: max-content; display: flex; gap: 3px; }
+      .nav-group + .nav-group { margin: 0 0 0 7px; padding-left: 7px; border-left: 1px solid #ffffff26; }
+      .nav-caption, .sidebar-bottom { display: none; }
+      .nav-item { width: auto; min-height: 34px; gap: 6px; padding: 0 8px; white-space: nowrap; }
+      .nav-item svg { width: 15px; height: 15px; }
+      .nav-item span { display: inline; font-size: 11px; }
+      .main-area { min-height: calc(100vh - 102px); }
+      .topbar { position: static; min-height: 54px; gap: 8px; padding: 0 12px; }
+      .breadcrumbs { gap: 6px; font-size: 10px; }
+      .topbar-actions { gap: 3px; }
+      .global-search { width: 35px; height: 34px; justify-content: center; padding: 0; border-color: transparent; background: transparent; }
+      .global-search:focus-within { width: min(190px, 45vw); justify-content: flex-start; padding: 0 8px; border-color: var(--line); background: #fff; }
+      .global-search input { width: 0; }
+      .global-search:focus-within input { width: 100%; }
+      .top-user { gap: 0; padding-left: 5px; }
+      .top-user span { display: none; }
+      .top-avatar { width: 28px; height: 28px; }
+      .main-content { padding: 19px 12px 26px; }
+      .page-title { align-items: flex-start; flex-direction: column; gap: 9px; margin-bottom: 15px; }
+      .page-title h1 { font-size: 24px; }
+      .page-title p { margin-top: 5px; font-size: 12px; }
+      .page-title .title-meta { align-self: flex-start; }
+      .variant-overview { gap: 10px; }
+      .overview-aside { grid-template-columns: minmax(0, 1fr); }
+      .company-strip { align-items: flex-start; flex-direction: column; }
+      .company-strip-meta { justify-content: flex-start; }
+      .expanded-groups, .overview-directory { padding: 11px; }
+      .setting-row { min-height: 50px; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; padding: 6px; }
+      .setting-icon { width: 28px; height: 28px; }
+      .setting-copy strong { font-size: 11px; }
+      .setting-copy small { font-size: 10px; }
+      .detail-panel { padding: 13px; }
+      .inline-detail { margin-left: 12px; }
+      .variant-directory { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .directory-index { padding: 10px; }
+      .directory-index .setting-copy small { display: block; }
+      .directory-index .settings-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .directory-index .group-label { display: none; }
+      .directory-index .setting-row { grid-template-columns: 27px minmax(0, 1fr); min-height: 48px; }
+      .directory-index .setting-row .setting-arrow { display: none; }
+      .directory-index .setting-icon { width: 25px; height: 25px; }
+      .directory-intro { padding: 14px; }
+      .hub-header { padding: 14px; }
+      .hub-identity { gap: 10px; }
+      .hub-monogram { width: 44px; height: 44px; }
+      .hub-identity h2 { font-size: 16px; }
+      .hub-index { grid-template-columns: minmax(0, 1fr); }
+      .hub-index .setting-copy small { display: block; }
+      .matrix-panel { overflow: visible; }
+      .matrix-toolbar { padding: 11px; }
+      .matrix-table { min-width: 570px; }
+      .matrix-detail { overflow: hidden; }
+      .variant-matrix { grid-template-columns: minmax(0, 1fr); }
+      .variant-document { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .document-anchors { position: static; display: flex; overflow: auto hidden; gap: 4px; padding: 7px; }
+      .document-anchors strong { display: none; }
+      .document-anchor { flex: 0 0 auto; min-height: 31px; white-space: nowrap; }
+      .document-content { gap: 8px; }
+      .document-section { padding: 12px; scroll-margin-top: 64px; }
+      .form-grid { grid-template-columns: minmax(0, 1fr); }
+      .field.wide { grid-column: auto; }
+      .form-actions { align-items: stretch; flex-direction: column-reverse; }
+      .form-actions-end { flex-direction: column-reverse; }
+      .form-actions .button { width: 100%; }
+      .app-footer { align-items: flex-start; flex-direction: column; padding: 11px 12px 17px; }
+      .toast { right: 12px; bottom: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><rect x="14.5" y="14.5" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 4.5v17M8.5 6H16M8.5 10H16"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 8h18M16 14h2"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19.5h16M5 16V9M10 16V5M15 16v-4M20 16V7"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M17 11a3.5 3.5 0 0 0 0-6.8M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.2.9-1.4 2.4-1.4-.6a7.7 7.7 0 0 1-1.6.9l-.2 1.5h-2.8l-.2-1.5a7.7 7.7 0 0 1-1.6-.9l-1.4.6-1.4-2.4 1.2-.9a7.2 7.2 0 0 1 0-1.9l-1.2-.9 1.4-2.4 1.4.6a7.7 7.7 0 0 1 1.6-.9l.2-1.5h2.8l.2 1.5a7.7 7.7 0 0 1 1.6.9l1.4-.6 1.4 2.4-1.2.9a7.2 7.2 0 0 1 0 1.9Z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h3M8 16.5h3M14 13h2.5"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.3 4.3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.3 2.3 0 1 1 3.9 1.7c-1.1 1-1.7 1.4-1.7 2.8M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  </svg>
+
+  <header class="prototype-bar" aria-label="Navegação entre propostas">
+    <div class="prototype-id">
+      <span class="prototype-mark" aria-hidden="true">k</span>
+      <span class="prototype-id-copy"><strong>Kima Finance</strong><small>Estudo de Configurações</small></span>
+    </div>
+    <div class="prototype-current" aria-live="polite">
+      <small id="variant-index">Variação 1 de 5</small>
+      <strong id="variant-name">Lista expansível</strong>
+    </div>
+    <div class="variant-dots prototype-dots" role="group" aria-label="Escolher variação">
+      <button class="variant-dot" type="button" data-variant-target="0" aria-label="Ver variação 1" aria-current="true">1</button>
+      <button class="variant-dot" type="button" data-variant-target="1" aria-label="Ver variação 2" aria-current="false">2</button>
+      <button class="variant-dot" type="button" data-variant-target="2" aria-label="Ver variação 3" aria-current="false">3</button>
+      <button class="variant-dot" type="button" data-variant-target="3" aria-label="Ver variação 4" aria-current="false">4</button>
+      <button class="variant-dot" type="button" data-variant-target="4" aria-label="Ver variação 5" aria-current="false">5</button>
+    </div>
+    <div class="prototype-controls">
+      <button id="previous-variant" type="button" aria-label="Variação anterior"><span aria-hidden="true">‹</span><span class="previous-label">Anterior</span></button>
+      <span class="variant-count" id="variant-count" aria-hidden="true">01 / 05</span>
+      <button id="next-variant" class="next-button" type="button" aria-label="Próxima variação">Next <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegação global">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">k</span><span><strong>kima</strong> <small>finance</small></span></div>
+      <div class="company-context">
+        <span class="company-avatar" aria-hidden="true">KS</span>
+        <span class="company-copy"><strong>Kima Solutions, Lda.</strong><small>Empresa activa</small></span>
+      </div>
+      <nav class="sidebar-navigation" aria-label="Menu principal">
+        <div class="nav-group">
+          <span class="nav-caption">Menu principal</span>
+          <button class="nav-item" type="button" data-global-nav="Dashboard" aria-label="Dashboard" title="Dashboard"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>Dashboard</span></button>
+          <button class="nav-item" type="button" data-global-nav="Contabilidade" aria-label="Contabilidade" title="Contabilidade"><svg aria-hidden="true"><use href="#i-book"/></svg><span>Contabilidade</span></button>
+          <button class="nav-item" type="button" data-global-nav="Financeiro" aria-label="Financeiro" title="Financeiro"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span>Financeiro</span></button>
+          <button class="nav-item" type="button" data-global-nav="Relatórios" aria-label="Relatórios" title="Relatórios"><svg aria-hidden="true"><use href="#i-chart"/></svg><span>Relatórios</span></button>
+        </div>
+        <div class="nav-group">
+          <span class="nav-caption">Gestão</span>
+          <button class="nav-item" type="button" data-global-nav="Clientes e fornecedores" aria-label="Clientes e fornecedores" title="Clientes e fornecedores"><svg aria-hidden="true"><use href="#i-users"/></svg><span>Clientes e fornecedores</span></button>
+          <button class="nav-item active" type="button" data-global-nav="Configurações" aria-current="page" aria-label="Configurações" title="Configurações"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Configurações</span></button>
+        </div>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="account-row"><span class="account-avatar" aria-hidden="true">AD</span><span class="account-copy"><strong>Administrador</strong><small>Conta de demonstração</small></span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumbs"><strong>Kima Solutions, Lda.</strong><span class="crumb-slash">/</span><span>Configurações</span></div>
+        <div class="topbar-actions">
+          <label class="global-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="global-search" type="search" aria-label="Pesquisar configuração" placeholder="Pesquisar configuração..."></label>
+          <button class="icon-button" id="notification-button" type="button" aria-label="Notificações" aria-expanded="false"><svg aria-hidden="true"><use href="#i-bell"/></svg><span class="notification-count" aria-hidden="true"></span></button>
+          <div class="top-user"><span>Administrador</span><span class="top-avatar" aria-hidden="true">AD</span></div>
+        </div>
+        <div class="popover" id="notification-popover" hidden><strong>Notificações</strong><p>As notificações da aplicação não são ligadas neste protótipo.</p></div>
+      </header>
+
+      <div class="main-content">
+        <div class="demo-disclaimer">Protótipo local: os formulários e botões demonstram a experiência. Nenhuma alteração é enviada ou guardada na conta.</div>
+
+        <section class="variant-view" data-variant="0" aria-hidden="false">
+          <div class="page-title">
+            <div><h1>Configurações</h1><p>Encontre rapidamente os dados e as regras da empresa.</p></div>
+            <span class="title-meta"><svg aria-hidden="true"><use href="#i-settings"/></svg> Sete áreas disponíveis</span>
+          </div>
+          <div class="company-strip">
+            <div class="company-strip-copy"><span class="company-strip-mark" aria-hidden="true">KS</span><span><strong>Kima Solutions, Lda.</strong><small>Configuração da empresa</small></span></div>
+            <div class="company-strip-meta"><span class="tag"><span class="tag-dot"></span>Empresa activa</span><span class="title-meta">PGC Angola</span></div>
+          </div>
+          <div class="variant-overview">
+            <section class="panel expanded-groups">
+              <div class="panel-heading"><div><h2>Áreas de configuração</h2><p>Abra uma área para consultar ou alterar os dados.</p></div></div>
+              <label class="search-field"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-settings-search aria-label="Pesquisar áreas" placeholder="Pesquisar por área ou tarefa"></label>
+              <p class="group-label">Empresa</p>
+              <div class="expanded-group settings-list">
+                <div class="setting-item" data-searchable><button class="setting-row" type="button" data-setting="empresa" data-search="dados empresa nome nif morada contactos"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Dados da empresa</strong><small>Nome, NIF, endereço e contactos</small></span><span class="setting-arrow" aria-hidden="true">+</span></button><div class="inline-detail" hidden></div></div>
+                <div class="setting-item" data-searchable><button class="setting-row" type="button" data-setting="exercicios" data-search="exercicios periodos ano datas bloqueio contabilistico"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="setting-copy"><strong>Exercícios e períodos</strong><small>Exercício activo e períodos encerrados</small></span><span class="setting-arrow" aria-hidden="true">+</span></button><div class="inline-detail" hidden></div></div>
+              </div>
+              <p class="group-label">Acessos</p>
+              <div class="expanded-group settings-list">
+                <div class="setting-item" data-searchable><button class="setting-row" type="button" data-setting="equipa-acessos" data-search="equipa acessos contabilistas convites membros appwrite"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Equipa e acessos</strong><small>Contabilistas e convites da empresa</small></span><span class="setting-arrow" aria-hidden="true">+</span></button><div class="inline-detail" hidden></div></div>
+              </div>
+              <p class="group-label">Contabilidade</p>
+              <div class="expanded-group settings-list">
+                <div class="setting-item" data-searchable><button class="setting-row" type="button" data-setting="plano-de-contas" data-search="plano contas pgc angola estrutura contabilistica"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-book"/></svg></span><span class="setting-copy"><strong>Plano de contas</strong><small>Contas PGC disponíveis nos lançamentos</small></span><span class="setting-arrow" aria-hidden="true">+</span></button><div class="inline-detail" hidden></div></div>
+                <div class="setting-item" data-searchable><button class="setting-row" type="button" data-setting="diarios" data-search="diarios contabilisticos criar numeracao"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><span class="setting-copy"><strong>Diários</strong><small>Diários usados nos lançamentos</small></span><span class="setting-arrow" aria-hidden="true">+</span></button><div class="inline-detail" hidden></div></div>
+              </div>
+              <p class="group-label">Financeiro e preferências</p>
+              <div class="expanded-group settings-list">
+                <div class="setting-item" data-searchable><button class="setting-row" type="button" data-setting="contas-financeiras" data-search="contas financeiras caixa banco tesouraria"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="setting-copy"><strong>Contas financeiras</strong><small>Caixa e contas bancárias da empresa</small></span><span class="setting-arrow" aria-hidden="true">+</span></button><div class="inline-detail" hidden></div></div>
+                <div class="setting-item" data-searchable><button class="setting-row" type="button" data-setting="preferencias" data-search="preferencias idioma data notificacoes alertas"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-settings"/></svg></span><span class="setting-copy"><strong>Preferências</strong><small>Idioma, formato de datas e alertas</small></span><span class="setting-arrow" aria-hidden="true">+</span></button><div class="inline-detail" hidden></div></div>
+              </div>
+              <p class="empty-filter" data-empty-filter hidden>Nenhuma área corresponde à pesquisa. <button type="button" data-clear-search>Limpar pesquisa</button></p>
+            </section>
+            <aside class="overview-aside">
+              <section class="panel exercise-panel"><div class="panel-heading"><div><h2>Exercício activo</h2><p>Período contabilístico configurado</p></div><span class="tag"><span class="tag-dot"></span>Activo</span></div><div class="exercise-line"><span>Ano</span><strong>2026</strong></div><div class="exercise-line"><span>Plano de contas</span><strong>PGC Angola</strong></div><button class="button" type="button" data-setting="exercicios" style="width:100%;margin-top:10px">Ver exercícios</button></section>
+              <section class="panel help-panel"><span class="help-mark"><svg aria-hidden="true"><use href="#i-help"/></svg></span><span><strong>Precisa de ajuda?</strong><p>Escolha uma área para consultar as respectivas opções.</p></span></section>
+            </aside>
+          </div>
+        </section>
+
+        <section class="variant-view" data-variant="1" aria-hidden="true" hidden>
+          <div class="page-title">
+            <div><h1>Configurações</h1><p>Pesquise uma área e veja o seu contexto antes de a abrir.</p></div>
+            <span class="title-meta">Kima Solutions, Lda.</span>
+          </div>
+          <div class="variant-directory">
+            <aside class="panel directory-index">
+              <div class="panel-heading"><div><h2>Índice</h2><p>Sete áreas da empresa</p></div></div>
+              <label class="search-field"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-settings-search aria-label="Pesquisar no índice" placeholder="Pesquisar configurações"></label>
+              <p class="group-label">Empresa</p>
+              <div class="settings-list">
+                <div data-searchable><button class="setting-row" type="button" data-setting="empresa" data-search="dados empresa nome nif morada contactos"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Dados da empresa</strong><small>Identificação e contactos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="exercicios" data-search="exercicios periodos ano datas bloqueio contabilistico"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="setting-copy"><strong>Exercícios e períodos</strong><small>Calendário contabilístico</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+              </div>
+              <p class="group-label">Acessos e contabilidade</p>
+              <div class="settings-list">
+                <div data-searchable><button class="setting-row" type="button" data-setting="equipa-acessos" data-search="equipa acessos contabilistas convites"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Equipa e acessos</strong><small>Membros e convites</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="plano-de-contas" data-search="plano contas pgc angola estrutura contabilistica"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-book"/></svg></span><span class="setting-copy"><strong>Plano de contas</strong><small>Estrutura PGC Angola</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="diarios" data-search="diarios contabilisticos criar numeracao"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><span class="setting-copy"><strong>Diários</strong><small>Numeração e utilização</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+              </div>
+              <p class="group-label">Financeiro e preferências</p>
+              <div class="settings-list">
+                <div data-searchable><button class="setting-row" type="button" data-setting="contas-financeiras" data-search="contas financeiras caixa banco tesouraria"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="setting-copy"><strong>Contas financeiras</strong><small>Caixa e bancos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="preferencias" data-search="preferencias idioma data notificacoes alertas"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-settings"/></svg></span><span class="setting-copy"><strong>Preferências</strong><small>Idioma, datas e alertas</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+              </div>
+              <p class="empty-filter" data-empty-filter hidden>Nenhuma área corresponde à pesquisa. <button type="button" data-clear-search>Limpar pesquisa</button></p>
+            </aside>
+            <div class="directory-main">
+              <section class="panel directory-intro"><span class="eyebrow">EMPRESA · PGC ANGOLA</span><h2>Uma configuração de cada vez</h2><p>O índice mantém as áreas visíveis; a pré-visualização apresenta as opções da área seleccionada sem perder o contexto.</p><div class="directory-summary"><span>Exercício activo</span><strong>2026</strong></div></section>
+              <section class="panel directory-preview detail-panel"><div class="detail-empty"><span class="detail-empty-mark"><svg aria-hidden="true"><use href="#i-settings"/></svg></span><strong>Escolha uma área no índice</strong><p>Os detalhes e controlos aparecem aqui, mantendo a navegação ao alcance.</p></div></section>
+            </div>
+          </div>
+        </section>
+
+        <section class="variant-view" data-variant="2" aria-hidden="true" hidden>
+          <div class="page-title">
+            <div><h1>Espaço da empresa</h1><p>Dados centrais e acessos directos às definições da operação.</p></div>
+            <button class="button button-primary" type="button" data-setting="empresa"><svg aria-hidden="true"><use href="#i-users"/></svg> Editar dados da empresa</button>
+          </div>
+          <div class="variant-hub">
+            <section class="hub-header">
+              <div class="hub-identity"><span class="hub-monogram" aria-hidden="true">KS</span><div><span class="eyebrow">EMPRESA</span><h2>Kima Solutions, Lda.</h2><p>Configurações da organização e da actividade</p></div></div>
+              <div class="hub-context"><small>Exercício activo</small><strong>2026 <span class="tag"><span class="tag-dot"></span>Em curso</span></strong></div>
+            </section>
+            <div class="hub-layout">
+              <section class="panel hub-index">
+                <div class="panel-heading"><div><h2>Áreas da empresa</h2><p>Acesso directo às definições</p></div></div>
+                <label class="search-field"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-settings-search aria-label="Pesquisar áreas da empresa" placeholder="Pesquisar área"></label>
+                <div class="settings-list">
+                  <p class="group-label">Empresa</p>
+                  <div data-searchable><button class="setting-row" type="button" data-setting="empresa" data-search="dados empresa nome nif morada contactos"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Dados da empresa</strong><small>Identificação e contactos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                  <div data-searchable><button class="setting-row" type="button" data-setting="exercicios" data-search="exercicios periodos ano datas"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="setting-copy"><strong>Exercícios e períodos</strong><small>Calendário e encerramentos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                  <p class="group-label">Acessos</p>
+                  <div data-searchable><button class="setting-row" type="button" data-setting="equipa-acessos" data-search="equipa acessos contabilistas convites"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Equipa e acessos</strong><small>Membros e convites</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                  <p class="group-label">Contabilidade e financeiro</p>
+                  <div data-searchable><button class="setting-row" type="button" data-setting="plano-de-contas" data-search="plano contas pgc"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-book"/></svg></span><span class="setting-copy"><strong>Plano de contas</strong><small>Estrutura PGC Angola</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                  <div data-searchable><button class="setting-row" type="button" data-setting="diarios" data-search="diarios contabilisticos"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><span class="setting-copy"><strong>Diários</strong><small>Lançamentos contabilísticos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                  <div data-searchable><button class="setting-row" type="button" data-setting="contas-financeiras" data-search="contas financeiras caixa banco"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="setting-copy"><strong>Contas financeiras</strong><small>Caixa e bancos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                  <p class="group-label">Preferências</p>
+                  <div data-searchable><button class="setting-row" type="button" data-setting="preferencias" data-search="preferencias idioma data alertas"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-settings"/></svg></span><span class="setting-copy"><strong>Preferências</strong><small>Idioma, datas e alertas</small></span><span class="setting-arrow" aria-hidden="true">›</span></button></div>
+                </div>
+                <p class="empty-filter" data-empty-filter hidden>Nenhuma área corresponde à pesquisa. <button type="button" data-clear-search>Limpar pesquisa</button></p>
+              </section>
+              <section class="panel hub-detail detail-panel">
+                <div class="hub-overview">
+                  <h3>Visão geral da configuração</h3>
+                  <p>As definições estão agrupadas pelo trabalho que apoiam. Seleccione uma área para consultar os campos, regras e acções disponíveis.</p>
+                  <div class="hub-routes">
+                    <div class="hub-route"><span><strong>Identificação e exercício</strong><small>Dados da empresa e períodos</small></span><button type="button" data-setting="empresa">Abrir</button></div>
+                    <div class="hub-route"><span><strong>Registos contabilísticos</strong><small>Plano de contas e diários</small></span><button type="button" data-setting="plano-de-contas">Abrir</button></div>
+                    <div class="hub-route"><span><strong>Tesouraria e acesso</strong><small>Contas financeiras e equipa</small></span><button type="button" data-setting="contas-financeiras">Abrir</button></div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section class="variant-view" data-variant="3" aria-hidden="true" hidden>
+          <div class="page-title">
+            <div><h1>Índice de configurações</h1><p>Compare as áreas e abra apenas o conjunto de opções necessário.</p></div>
+            <span class="title-meta">Kima Solutions, Lda. · Exercício 2026</span>
+          </div>
+          <div class="variant-matrix">
+            <section class="panel matrix-panel">
+              <div class="matrix-toolbar"><div><h2>Áreas configuráveis</h2><p>Empresa, acessos, contabilidade, financeiro e preferências</p></div><span class="tag">PGC Angola</span></div>
+              <div class="matrix-filter-row"><label class="search-field"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-settings-search aria-label="Pesquisar na tabela" placeholder="Filtrar áreas"></label></div>
+              <div class="matrix-scroll">
+                <table class="matrix-table">
+                  <thead><tr><th>ÁREA</th><th>GRUPO</th><th>O QUE CONFIGURA</th><th></th></tr></thead>
+                  <tbody>
+                    <tr data-searchable><td><span class="area-cell"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><strong>Dados da empresa</strong></span></td><td>Empresa</td><td>Nome, NIF, endereço e contactos</td><td><button class="matrix-open" type="button" data-setting="empresa" data-search="dados empresa nome nif morada contactos">Abrir</button></td></tr>
+                    <tr data-searchable><td><span class="area-cell"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></span><strong>Exercícios e períodos</strong></span></td><td>Empresa</td><td>Exercício activo e bloqueios</td><td><button class="matrix-open" type="button" data-setting="exercicios" data-search="exercicios periodos ano datas bloqueios">Abrir</button></td></tr>
+                    <tr data-searchable><td><span class="area-cell"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><strong>Equipa e acessos</strong></span></td><td>Acessos</td><td>Contabilistas e convites da empresa</td><td><button class="matrix-open" type="button" data-setting="equipa-acessos" data-search="equipa acessos contabilistas convites">Abrir</button></td></tr>
+                    <tr data-searchable><td><span class="area-cell"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-book"/></svg></span><strong>Plano de contas</strong></span></td><td>Contabilidade</td><td>Contas PGC disponíveis nos lançamentos</td><td><button class="matrix-open" type="button" data-setting="plano-de-contas" data-search="plano contas pgc angola">Abrir</button></td></tr>
+                    <tr data-searchable><td><span class="area-cell"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><strong>Diários</strong></span></td><td>Contabilidade</td><td>Diários contabilísticos e numeração</td><td><button class="matrix-open" type="button" data-setting="diarios" data-search="diarios contabilisticos numeracao">Abrir</button></td></tr>
+                    <tr data-searchable><td><span class="area-cell"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-wallet"/></svg></span><strong>Contas financeiras</strong></span></td><td>Financeiro</td><td>Caixa e contas bancárias</td><td><button class="matrix-open" type="button" data-setting="contas-financeiras" data-search="contas financeiras caixa bancos">Abrir</button></td></tr>
+                    <tr data-searchable><td><span class="area-cell"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-settings"/></svg></span><strong>Preferências</strong></span></td><td>Preferências</td><td>Idioma, datas e alertas</td><td><button class="matrix-open" type="button" data-setting="preferencias" data-search="preferencias idioma datas notificacoes alertas">Abrir</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="empty-filter" data-empty-filter hidden>Nenhuma área corresponde à pesquisa. <button type="button" data-clear-search>Limpar pesquisa</button></p>
+            </section>
+            <aside class="panel matrix-detail detail-panel"><div class="matrix-empty">Seleccione uma linha para consultar os campos e as acções dessa área.</div></aside>
+          </div>
+        </section>
+
+        <section class="variant-view" data-variant="4" aria-hidden="true" hidden>
+          <div class="page-title">
+            <div><h1>Configurações da empresa</h1><p>Uma página contínua, organizada por tema. Use os atalhos para saltar entre secções.</p></div>
+          </div>
+          <div class="variant-document">
+            <nav class="panel document-anchors" aria-label="Atalhos das configurações">
+              <strong>Ir para a secção</strong>
+              <button class="document-anchor" type="button" data-anchor="doc-empresa"><svg aria-hidden="true"><use href="#i-users"/></svg>Empresa</button>
+              <button class="document-anchor" type="button" data-anchor="doc-acessos"><svg aria-hidden="true"><use href="#i-users"/></svg>Acessos</button>
+              <button class="document-anchor" type="button" data-anchor="doc-contabilidade"><svg aria-hidden="true"><use href="#i-book"/></svg>Contabilidade</button>
+              <button class="document-anchor" type="button" data-anchor="doc-financeiro"><svg aria-hidden="true"><use href="#i-wallet"/></svg>Financeiro</button>
+              <button class="document-anchor" type="button" data-anchor="doc-preferencias"><svg aria-hidden="true"><use href="#i-settings"/></svg>Preferências</button>
+            </nav>
+            <div class="document-content">
+              <section class="panel document-intro"><h2>Visão geral</h2><p>As definições da empresa ficam no mesmo percurso, com atalhos para saltar entre grupos.</p><label class="search-field"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-settings-search aria-label="Pesquisar nesta página" placeholder="Pesquisar área ou configuração"></label></section>
+              <section class="panel document-section" id="doc-empresa" data-document-section>
+                <div class="document-section-heading"><div><h3>Empresa</h3><p>Identificação e período contabilístico em vigor.</p></div><span class="tag"><span class="tag-dot"></span>Exercício 2026</span></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="empresa" data-search="dados empresa nome nif morada contactos"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Dados da empresa</strong><small>Nome, NIF, endereço e contactos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button><div class="inline-detail" hidden></div></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="exercicios" data-search="exercicios periodos ano datas bloqueios"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="setting-copy"><strong>Exercícios e períodos</strong><small>Datas do exercício e períodos encerrados</small></span><span class="setting-arrow" aria-hidden="true">›</span></button><div class="inline-detail" hidden></div></div>
+              </section>
+              <section class="panel document-section" id="doc-acessos" data-document-section>
+                <div class="document-section-heading"><div><h3>Acessos</h3><p>Contabilistas e membros convidados para esta empresa.</p></div></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="equipa-acessos" data-search="equipa acessos contabilistas convites membros"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-users"/></svg></span><span class="setting-copy"><strong>Equipa e acessos</strong><small>Gerir membros e convites</small></span><span class="setting-arrow" aria-hidden="true">›</span></button><div class="inline-detail" hidden></div></div>
+              </section>
+              <section class="panel document-section" id="doc-contabilidade" data-document-section>
+                <div class="document-section-heading"><div><h3>Contabilidade</h3><p>Estrutura e registos contabilísticos da empresa.</p></div><span class="title-meta">PGC Angola</span></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="plano-de-contas" data-search="plano contas pgc angola"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-book"/></svg></span><span class="setting-copy"><strong>Plano de contas</strong><small>Contas PGC disponíveis nos lançamentos</small></span><span class="setting-arrow" aria-hidden="true">›</span></button><div class="inline-detail" hidden></div></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="diarios" data-search="diarios contabilisticos numeracao"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><span class="setting-copy"><strong>Diários</strong><small>Diários e regras de numeração</small></span><span class="setting-arrow" aria-hidden="true">›</span></button><div class="inline-detail" hidden></div></div>
+              </section>
+              <section class="panel document-section" id="doc-financeiro" data-document-section>
+                <div class="document-section-heading"><div><h3>Financeiro</h3><p>Contas usadas na gestão de tesouraria.</p></div></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="contas-financeiras" data-search="contas financeiras caixa banco tesouraria"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="setting-copy"><strong>Contas financeiras</strong><small>Caixa e contas bancárias</small></span><span class="setting-arrow" aria-hidden="true">›</span></button><div class="inline-detail" hidden></div></div>
+              </section>
+              <section class="panel document-section" id="doc-preferencias" data-document-section>
+                <div class="document-section-heading"><div><h3>Preferências</h3><p>Idioma, apresentação de datas e notificações.</p></div></div>
+                <div data-searchable><button class="setting-row" type="button" data-setting="preferencias" data-search="preferencias idioma datas notificacoes alertas"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-settings"/></svg></span><span class="setting-copy"><strong>Preferências</strong><small>Idioma, formato de datas e alertas</small></span><span class="setting-arrow" aria-hidden="true">›</span></button><div class="inline-detail" hidden></div></div>
+              </section>
+              <p class="empty-filter" data-empty-filter hidden>Nenhuma área corresponde à pesquisa. <button type="button" data-clear-search>Limpar pesquisa</button></p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="app-footer"><span>© 2026 Kima Finance · Protótipo demonstrativo</span><span><i class="footer-dot" aria-hidden="true"></i>Dados não enviados ao servidor</span></footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (() => {
+      const variantNames = ["Lista expansível", "Índice e pré-visualização", "Espaço da empresa", "Índice tabular", "Página contínua"];
+      const variants = Array.from(document.querySelectorAll("[data-variant]"));
+      const nameOutput = document.getElementById("variant-name");
+      const indexOutput = document.getElementById("variant-index");
+      const countOutput = document.getElementById("variant-count");
+      const toast = document.getElementById("toast");
+      let activeVariant = 0;
+      let toastTimer;
+      let companyName = "Kima Solutions, Lda.";
+
+      const settings = {
+        empresa: {
+          group: "Empresa",
+          title: "Dados da empresa",
+          description: "Informações utilizadas na identificação da conta e nos documentos.",
+          content: `<form class="demo-form" data-demo-form="empresa">
+            <div class="form-grid">
+              <label class="field wide">Nome da empresa *<input name="name" value="Kima Solutions, Lda." required autocomplete="organization"></label>
+              <label class="field">NIF *<input name="nif" inputmode="numeric" placeholder="Introduza o NIF" required></label>
+              <label class="field">Telefone<input name="phone" type="tel" placeholder="Telefone de contacto"></label>
+              <label class="field wide">E-mail financeiro<input name="email" type="email" placeholder="endereco@empresa.ao"></label>
+              <label class="field wide">Morada<input name="address" placeholder="Morada da empresa"></label>
+              <label class="field">Província<input name="province" placeholder="Província"></label>
+              <label class="field">País<select name="country"><option>Angola</option><option>Outro</option></select></label>
+            </div>
+            <div class="form-feedback" data-form-feedback aria-live="polite"></div>
+            <div class="form-actions"><span class="local-only">Campos demonstrativos; nada será enviado.</span><span class="form-actions-end"><button class="button" type="reset">Restaurar</button><button class="button button-primary" type="submit"><svg aria-hidden="true"><use href="#i-check"/></svg> Guardar empresa</button></span></div>
+          </form>`
+        },
+        exercicios: {
+          group: "Empresa",
+          title: "Exercícios e períodos",
+          description: "Defina o ano contabilístico e reveja os períodos encerrados.",
+          content: `<form class="demo-form" data-demo-form="exercicios">
+            <div class="form-grid">
+              <label class="field">Ano do exercício *<input name="year" inputmode="numeric" maxlength="4" value="2026" required></label>
+              <label class="field">Estado<input value="Activo" readonly></label>
+              <label class="field">Data de início *<input name="start" type="date" value="2026-01-01" required></label>
+              <label class="field">Data de fim *<input name="end" type="date" value="2026-12-31" required></label>
+            </div>
+            <label class="toggle-row"><span><strong>Bloquear períodos encerrados</strong><small>Impedir novos lançamentos em meses já encerrados.</small></span><span class="switch"><input type="checkbox" name="lock" checked aria-label="Bloquear períodos encerrados"><span class="switch-track"></span></span></label>
+            <div class="detail-note"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Não existem períodos encerrados nesta demonstração.</span></div>
+            <div class="form-feedback" data-form-feedback aria-live="polite"></div>
+            <div class="form-actions"><span class="local-only">A alteração é apenas local.</span><span class="form-actions-end"><button class="button" type="reset">Restaurar</button><button class="button button-primary" type="submit"><svg aria-hidden="true"><use href="#i-check"/></svg> Guardar exercício</button></span></div>
+          </form>`
+        },
+        "equipa-acessos": {
+          group: "Acessos",
+          title: "Equipa e acessos",
+          description: "Gerir contabilistas e convites da empresa via Appwrite Teams.",
+          content: `<form class="demo-form" data-demo-form="equipa-acessos">
+            <div class="form-grid">
+              <label class="field">Nome do contabilista *<input name="member" placeholder="Nome completo" required></label>
+              <label class="field">E-mail de trabalho *<input name="email" type="email" placeholder="nome@empresa.ao" required></label>
+            </div>
+            <label class="field">Perfil<select name="role"><option>Contabilista</option><option>Leitura</option></select></label>
+            <div class="detail-note"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Os convites reais são geridos pela equipa da empresa. Este exemplo não envia convites.</span></div>
+            <div class="form-feedback" data-form-feedback aria-live="polite"></div>
+            <div class="form-actions"><span class="local-only">Convite apenas demonstrativo.</span><span class="form-actions-end"><button class="button" type="reset">Limpar</button><button class="button button-primary" type="submit"><svg aria-hidden="true"><use href="#i-plus"/></svg> Simular convite</button></span></div>
+          </form>`
+        },
+        "plano-de-contas": {
+          group: "Contabilidade",
+          title: "Plano de contas",
+          description: "Consultar as contas PGC Angola disponíveis nos lançamentos.",
+          content: `<div class="demo-form">
+            <label class="search-field"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-class-search aria-label="Pesquisar classe do plano" placeholder="Pesquisar classe do PGC"></label>
+            <div class="settings-list class-list">
+              ${Array.from({ length: 8 }, (_, index) => `<div class="setting-row class-row" data-class-row><span class="setting-icon"><svg aria-hidden="true"><use href="#i-book"/></svg></span><span class="setting-copy"><strong>Classe ${index + 1}</strong><small>Plano Geral de Contabilidade de Angola</small></span><span class="setting-meta">PGC</span></div>`).join("")}
+            </div>
+            <div class="form-feedback" data-class-feedback aria-live="polite"></div>
+            <p class="local-only">Estrutura de oito classes; os dados apresentados não substituem o plano oficial.</p>
+          </div>`
+        },
+        diarios: {
+          group: "Contabilidade",
+          title: "Diários",
+          description: "Criar e configurar diários contabilísticos.",
+          content: `<div class="demo-form">
+            <div class="settings-list">
+              <div class="setting-row"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><span class="setting-copy"><strong>BNC · Diário de bancos</strong><small>Movimentos bancários</small></span><span class="tag"><span class="tag-dot"></span>Activo</span></div>
+              <div class="setting-row"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><span class="setting-copy"><strong>CX · Diário de caixa</strong><small>Recebimentos e pagamentos em caixa</small></span><span class="tag"><span class="tag-dot"></span>Activo</span></div>
+              <div class="setting-row"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-receipt"/></svg></span><span class="setting-copy"><strong>GERAL · Diário geral</strong><small>Operações contabilísticas gerais</small></span><span class="tag"><span class="tag-dot"></span>Activo</span></div>
+            </div>
+            <p class="local-only">Exemplos de diários; alterações não são guardadas.</p>
+            <div class="form-actions"><span class="local-only">Os lançamentos históricos mantêm os dados originais.</span><button class="button button-primary" type="button" data-demo-action="Novo diário aberto apenas para demonstração."><svg aria-hidden="true"><use href="#i-plus"/></svg> Criar diário</button></div>
+          </div>`
+        },
+        "contas-financeiras": {
+          group: "Financeiro",
+          title: "Contas financeiras",
+          description: "Caixas e contas bancárias utilizadas na tesouraria.",
+          content: `<div class="demo-form">
+            <div class="settings-list">
+              <div class="setting-row"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="setting-copy"><strong>Caixa</strong><small>Conta de tesouraria em numerário</small></span><span class="setting-meta">Financeiro</span></div>
+              <div class="setting-row"><span class="setting-icon"><svg aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="setting-copy"><strong>Contas bancárias</strong><small>Contas associadas à empresa</small></span><span class="setting-meta">Financeiro</span></div>
+            </div>
+            <label class="field">Conta PGC predefinida<select name="ledger"><option>Seleccione uma conta</option><option>4 · Meios financeiros</option></select></label>
+            <p class="local-only">Os saldos e os dados bancários reais não são apresentados neste protótipo.</p>
+            <div class="form-actions"><span class="local-only">Alterações apenas demonstrativas.</span><button class="button button-primary" type="button" data-demo-action="A acção de adicionar conta é apenas demonstrativa."><svg aria-hidden="true"><use href="#i-plus"/></svg> Adicionar conta</button></div>
+          </div>`
+        },
+        preferencias: {
+          group: "Preferências",
+          title: "Preferências",
+          description: "Idioma, formato de datas e alertas da aplicação.",
+          content: `<form class="demo-form" data-demo-form="preferencias">
+            <div class="form-grid">
+              <label class="field">Idioma<select name="language"><option>Português (Angola)</option><option>Português (Portugal)</option></select></label>
+              <label class="field">Formato da data<select name="dateFormat"><option>DD/MM/AAAA</option><option>AAAA-MM-DD</option></select></label>
+            </div>
+            <div class="toggle-list">
+              <label class="toggle-row"><span><strong>Notificações por e-mail</strong><small>Avisos sobre documentos e operações.</small></span><span class="switch"><input type="checkbox" name="emailNotifications" checked aria-label="Notificações por e-mail"><span class="switch-track"></span></span></label>
+              <label class="toggle-row"><span><strong>Alertas de saldo</strong><small>Aviso quando uma conta atinge o limite definido.</small></span><span class="switch"><input type="checkbox" name="balanceAlerts" aria-label="Alertas de saldo"><span class="switch-track"></span></span></label>
+            </div>
+            <div class="form-feedback" data-form-feedback aria-live="polite"></div>
+            <div class="form-actions"><span class="local-only">Preferências de demonstração.</span><span class="form-actions-end"><button class="button" type="reset">Restaurar</button><button class="button button-primary" type="submit"><svg aria-hidden="true"><use href="#i-check"/></svg> Guardar preferências</button></span></div>
+          </form>`
+        }
+      };
+
+      function notify(message, kind = "success") {
+        toast.textContent = message;
+        toast.dataset.kind = kind;
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3300);
+      }
+
+      function changeVariant(nextIndex) {
+        activeVariant = (nextIndex + variants.length) % variants.length;
+        variants.forEach((variant, index) => {
+          const current = index === activeVariant;
+          variant.hidden = !current;
+          variant.setAttribute("aria-hidden", String(!current));
+        });
+        document.querySelectorAll("[data-variant-target]").forEach((button) => {
+          button.setAttribute("aria-current", String(Number(button.dataset.variantTarget) === activeVariant));
+        });
+        nameOutput.textContent = variantNames[activeVariant];
+        indexOutput.textContent = `Variação ${activeVariant + 1} de ${variants.length}`;
+        countOutput.textContent = `${String(activeVariant + 1).padStart(2, "0")} / ${String(variants.length).padStart(2, "0")}`;
+        const searchField = variants[activeVariant].querySelector("[data-settings-search]");
+        document.getElementById("global-search").value = searchField ? searchField.value : "";
+        if (searchField) applySearch(searchField);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function setCompanyName(name) {
+        companyName = name.trim() || "Kima Solutions, Lda.";
+        document.querySelectorAll(".company-copy strong, .breadcrumbs strong, .company-strip-copy strong, .hub-identity h2").forEach((element) => {
+          element.textContent = companyName;
+        });
+      }
+
+      function detailMarkup(id) {
+        const area = settings[id];
+        if (!area) return "";
+        return `<div class="detail-top"><div><span class="eyebrow">${area.group}</span><h2>${area.title}</h2><p>${area.description}</p></div><span class="tag">Configuração</span></div>${area.content}`;
+      }
+
+      function openSetting(button) {
+        const id = button.dataset.setting;
+        const area = settings[id];
+        if (!area) return;
+        const view = button.closest(".variant-view");
+        view.querySelectorAll(".setting-row[aria-current='true']").forEach((row) => row.setAttribute("aria-current", "false"));
+        button.setAttribute("aria-current", "true");
+        const inline = button.parentElement.querySelector(":scope > .inline-detail");
+        if (!inline) {
+          const expandable = Array.from(view.querySelectorAll(".setting-item [data-setting]")).find((item) => item.dataset.setting === id);
+          if (expandable && expandable !== button) {
+            openSetting(expandable);
+            return;
+          }
+        }
+        if (inline) {
+          view.querySelectorAll(".inline-detail").forEach((panel) => { panel.hidden = true; panel.innerHTML = ""; });
+          inline.innerHTML = `<section class="panel detail-panel compact">${detailMarkup(id)}</section>`;
+          inline.hidden = false;
+          inline.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          return;
+        }
+        let panel = button.closest(".variant-view").querySelector(".detail-panel");
+        if (view.dataset.variant === "3") {
+          panel = view.querySelector(".matrix-detail");
+        }
+        if (!panel) return;
+        panel.innerHTML = detailMarkup(id);
+        if (view.dataset.variant === "3") panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+
+      function normalized(text) {
+        return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-AO").trim();
+      }
+
+      function applySearch(input) {
+        const view = variants[activeVariant];
+        const query = normalized(input.value);
+        const entries = Array.from(view.querySelectorAll("[data-searchable]"));
+        let visible = 0;
+        entries.forEach((entry) => {
+          const haystack = normalized(`${entry.dataset.search || ""} ${entry.textContent}`);
+          const matches = !query || haystack.includes(query);
+          entry.hidden = !matches;
+          if (matches) visible += 1;
+        });
+        view.querySelectorAll(".expanded-group, .settings-list").forEach((list) => {
+          const hasEntry = Array.from(list.querySelectorAll("[data-searchable]")).some((entry) => !entry.hidden);
+          if (list.querySelector("[data-searchable]")) list.hidden = !hasEntry;
+        });
+        view.querySelectorAll(".group-label").forEach((label) => {
+          const group = label.nextElementSibling;
+          if (group && group.matches(".settings-list, .expanded-group")) label.hidden = group.hidden;
+        });
+        view.querySelectorAll("[data-empty-filter]").forEach((empty) => { empty.hidden = !(query && visible === 0); });
+      }
+
+      document.getElementById("next-variant").addEventListener("click", () => changeVariant(activeVariant + 1));
+      document.getElementById("previous-variant").addEventListener("click", () => changeVariant(activeVariant - 1));
+      document.querySelectorAll("[data-variant-target]").forEach((button) => {
+        button.addEventListener("click", () => changeVariant(Number(button.dataset.variantTarget)));
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const target = event.target;
+        if (target instanceof HTMLElement && (target.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(target.tagName))) return;
+        if (event.key === "ArrowRight") changeVariant(activeVariant + 1);
+        if (event.key === "ArrowLeft") changeVariant(activeVariant - 1);
+      });
+
+      document.addEventListener("click", (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const settingButton = target.closest("[data-setting]");
+        if (settingButton) {
+          openSetting(settingButton);
+          return;
+        }
+        const clearButton = target.closest("[data-clear-search]");
+        if (clearButton) {
+          const view = clearButton.closest(".variant-view");
+          view.querySelectorAll("[data-settings-search]").forEach((input) => { input.value = ""; });
+          document.getElementById("global-search").value = "";
+          applySearch({ value: "" });
+          return;
+        }
+        const anchorButton = target.closest("[data-anchor]");
+        if (anchorButton) {
+          const section = document.getElementById(anchorButton.dataset.anchor);
+          if (section) {
+            document.querySelectorAll(".document-anchor").forEach((item) => item.setAttribute("aria-current", "false"));
+            anchorButton.setAttribute("aria-current", "true");
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+          return;
+        }
+        const demoAction = target.closest("[data-demo-action]");
+        if (demoAction) {
+          notify(demoAction.dataset.demoAction);
+          return;
+        }
+        const globalNav = target.closest("[data-global-nav]");
+        if (globalNav && globalNav.dataset.globalNav !== "Configurações") {
+          notify(`A navegação para ${globalNav.dataset.globalNav} está representada, mas não abre noutra página neste protótipo.`);
+          return;
+        }
+        if (!target.closest("#notification-button") && !target.closest("#notification-popover")) {
+          document.getElementById("notification-popover").hidden = true;
+          document.getElementById("notification-button").setAttribute("aria-expanded", "false");
+        }
+      });
+
+      document.querySelectorAll("[data-settings-search]").forEach((input) => {
+        input.addEventListener("input", () => {
+          const view = input.closest(".variant-view");
+          view.querySelectorAll("[data-settings-search]").forEach((other) => { if (other !== input) other.value = input.value; });
+          document.getElementById("global-search").value = input.value;
+          applySearch(input);
+        });
+      });
+
+      document.getElementById("global-search").addEventListener("input", (event) => {
+        const view = variants[activeVariant];
+        const field = view.querySelector("[data-settings-search]");
+        if (field) {
+          field.value = event.target.value;
+          applySearch(field);
+        }
+      });
+
+      document.getElementById("notification-button").addEventListener("click", (event) => {
+        const popover = document.getElementById("notification-popover");
+        popover.hidden = !popover.hidden;
+        event.currentTarget.setAttribute("aria-expanded", String(!popover.hidden));
+      });
+
+      document.addEventListener("submit", (event) => {
+        const form = event.target.closest("[data-demo-form]");
+        if (!form) return;
+        event.preventDefault();
+        const feedback = form.querySelector("[data-form-feedback]");
+        feedback.classList.remove("is-error");
+        if (!form.reportValidity()) return;
+        if (form.dataset.demoForm === "empresa") {
+          const name = new FormData(form).get("name");
+          if (typeof name === "string") setCompanyName(name);
+        }
+        const messages = {
+          empresa: "Dados actualizados apenas nesta demonstração.",
+          exercicios: "Exercício actualizado apenas nesta demonstração.",
+          "equipa-acessos": "Convite simulado; nenhum e-mail foi enviado.",
+          preferencias: "Preferências actualizadas apenas nesta demonstração."
+        };
+        feedback.textContent = messages[form.dataset.demoForm] || "Acção simulada.";
+        notify(feedback.textContent);
+      });
+
+      document.addEventListener("reset", (event) => {
+        const form = event.target.closest("[data-demo-form]");
+        if (!form) return;
+        window.setTimeout(() => {
+          const feedback = form.querySelector("[data-form-feedback]");
+          if (feedback) {
+            feedback.classList.remove("is-error");
+            feedback.textContent = "Valores restaurados nesta demonstração.";
+          }
+          if (form.dataset.demoForm === "empresa") setCompanyName("Kima Solutions, Lda.");
+        }, 0);
+      });
+
+      document.addEventListener("input", (event) => {
+        const search = event.target.closest("[data-class-search]");
+        if (!search) return;
+        const rows = Array.from(search.closest(".demo-form").querySelectorAll("[data-class-row]"));
+        const query = normalized(search.value);
+        let shown = 0;
+        rows.forEach((row) => {
+          row.hidden = !normalized(row.textContent).includes(query);
+          if (!row.hidden) shown += 1;
+        });
+        const feedback = search.closest(".demo-form").querySelector("[data-class-feedback]");
+        feedback.textContent = query && shown === 0 ? "Não foram encontradas classes com esse termo." : "";
+      });
+
+      document.querySelectorAll("[data-document-section]").forEach((section) => {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const anchor = document.querySelector(`[data-anchor="${entry.target.id}"]`);
+            if (anchor) {
+              document.querySelectorAll(".document-anchor").forEach((item) => item.setAttribute("aria-current", "false"));
+              anchor.setAttribute("aria-current", "true");
+            }
+          });
+        }, { rootMargin: "-145px 0px -65% 0px" });
+        observer.observe(section);
+      });
+
+      window.addEventListener("beforeprint", () => {
+        document.querySelectorAll(".variant-view").forEach((view, index) => { view.hidden = index !== activeVariant; });
+      });
+    })();
+  </script>
+</body>
+</html>
