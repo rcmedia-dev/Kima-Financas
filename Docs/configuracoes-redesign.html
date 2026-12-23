@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eaf0f5">
+  <title>Configurações — cinco propostas | Kima Finance</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #122a3a;
+      --body: #354e5f;
+      --muted: #718696;
+      --canvas: #eaf0f5;
+      --surface: #fff;
+      --line: #dce5eb;
+      --line-soft: #edf2f5;
+      --navy: #082a40;
+      --blue: #2b6591;
+      --blue-soft: #e9f1f8;
+      --teal: #138b7b;
+      --teal-soft: #e4f3ef;
+      --green: #18764f;
+      --green-soft: #e8f4ed;
+      --amber: #996519;
+      --amber-soft: #fff3df;
+      --red: #a63f3c;
+      --red-soft: #fff0ef;
+      --sans: Inter, "Segoe UI", Arial, sans-serif;
+      font-family: var(--sans);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+    * { box-sizing: border-box; }
+    body { min-width: 320px; min-height: 100vh; margin: 0; color: var(--body); background: var(--canvas); }
+    button, input, select { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #2b779348;
+      outline-offset: 2px;
+    }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 208px minmax(0, 1fr); }
+    .sidebar {
+      min-height: 100vh;
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 18px 11px 12px;
+      color: #d2e0e9;
+      background: #041a2b;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; padding: 0 9px; color: #fff; font-size: 15px; font-weight: 800; letter-spacing: -.5px; }
+    .brand-mark { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px 7px 7px 2px; color: #fff; background: #26749b; font-size: 16px; }
+    .brand small { color: #91aabd; font-size: 10px; font-weight: 500; letter-spacing: 0; }
+    .company { margin: 18px 0 17px; display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #ffffff20; border-radius: 8px; color: #fff; background: #ffffff08; text-align: left; }
+    .company-mark { width: 29px; height: 29px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 7px; color: #195374; background: #eaf3f7; font-weight: 800; }
+    .company-copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+    .company-copy strong { overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+    .company-copy small { color: #90a8b8; font-size: 8px; }
+    .nav-group { display: grid; gap: 3px; }
+    .nav-label { padding: 8px 9px 5px; color: #87a3b6; font-size: 8px; font-weight: 800; letter-spacing: 1px; }
+    .app-link { min-height: 34px; display: flex; align-items: center; gap: 9px; padding: 0 9px; border: 0; border-radius: 7px; color: #c4d2dd; background: transparent; font-size: 10px; text-align: left; }
+    .app-link:hover { color: #fff; background: #ffffff10; }
+    .app-link.active { color: #fff; background: #255a81; font-weight: 700; }
+    .app-link svg { width: 15px; height: 15px; flex: 0 0 auto; }
+    .profile { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 10px 4px 3px; border-top: 1px solid #ffffff18; }
+    .profile-avatar { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; color: #b8d5e0; background: #0c4253; font-size: 8px; font-weight: 800; }
+    .profile-copy { display: grid; gap: 2px; }
+    .profile-copy strong { color: #fff; font-size: 9px; }
+    .profile-copy small { color: #91aabd; font-size: 8px; }
+    .main { min-width: 0; }
+    .topbar { height: 58px; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 clamp(18px, 3vw, 42px); border-bottom: 1px solid var(--line); background: rgba(255,255,255,.97); }
+    .crumbs { display: flex; align-items: center; gap: 9px; color: #728594; font-size: 10px; }
+    .crumb-mark { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: #fff; background: #0b2f48; font-size: 12px; }
+    .crumbs strong { color: var(--ink); }
+    .topbar-right { display: flex; align-items: center; gap: 11px; }
+    .top-search { width: min(230px, 26vw); height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; color: #8ca0ad; background: #fff; }
+    .top-search svg { width: 14px; height: 14px; }
+    .top-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); font-size: 9px; }
+    .top-search kbd { padding: 2px 4px; border: 1px solid var(--line); border-radius: 3px; color: #7d8f9b; font-size: 7px; white-space: nowrap; }
+    .top-user { display: flex; align-items: center; gap: 7px; color: #526979; font-size: 9px; }
+    .top-avatar { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: #1d5b79; background: #e8f1f6; font-size: 8px; font-weight: 800; }
+    .content { width: min(100%, 1500px); margin: 0 auto; padding: 27px clamp(18px, 3vw, 42px) 90px; }
+    .page-heading { margin-bottom: 19px; }
+    .page-heading h1 { margin: 0; color: var(--ink); font-size: clamp(25px, 2.4vw, 32px); line-height: 1.12; letter-spacing: -.9px; }
+    .page-heading p { max-width: 620px; margin: 7px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .eyebrow { margin-bottom: 5px; color: #72899a; font-size: 8px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; }
+    .prototype-stage { min-width: 0; }
+    .variant { display: none; }
+    .variant.active { display: block; animation: enter .2s ease-out; }
+    @keyframes enter { from { opacity: .7; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
+    .panel-head h2 { margin: 0; color: var(--ink); font-size: 13px; letter-spacing: -.15px; }
+    .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 9px; line-height: 1.45; }
+    .settings-list { min-width: 0; }
+    .settings-group + .settings-group { margin-top: 11px; }
+    .settings-group h3 { margin: 0 0 4px; padding: 0 7px; color: #8c9ca7; font-size: 8px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; }
+    .area-link { width: 100%; min-height: 48px; display: grid; grid-template-columns: 28px minmax(0, 1fr) 12px; align-items: center; gap: 8px; padding: 5px 7px; border: 1px solid transparent; border-radius: 8px; color: var(--body); background: transparent; text-align: left; }
+    .area-link:hover { border-color: #e3ebf0; background: #f7fafb; }
+    .area-link.active { border-color: #d8e6f0; color: #1e5d8a; background: #edf4f9; }
+    .area-icon { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 7px; color: #47799a; background: #edf4f8; }
+    .area-icon svg { width: 15px; height: 15px; }
+    .area-link.active .area-icon { color: #266d9b; background: #dcebf5; }
+    .area-copy { min-width: 0; display: grid; gap: 3px; }
+    .area-copy strong { overflow: hidden; color: #334b5b; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+    .area-link.active .area-copy strong { color: #1f5b87; }
+    .area-copy small { overflow: hidden; color: #82939e; font-size: 8px; line-height: 1.35; text-overflow: ellipsis; }
+    .area-arrow { color: #98a8b2; font-size: 15px; }
+    .settings-main { min-width: 0; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 3px 0; border: 0; color: #387292; background: transparent; font-size: 9px; font-weight: 650; }
+    .back-link:hover { color: #164b69; text-decoration: underline; text-underline-offset: 3px; }
+    .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .section-heading h2 { margin: 0; color: var(--ink); font-size: 19px; letter-spacing: -.45px; }
+    .section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .section-heading .eyebrow { margin: 0 0 5px; }
+    .form-panel { padding: 18px 19px 15px; }
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+    .field { min-width: 0; display: grid; gap: 5px; }
+    .field.wide { grid-column: 1 / -1; }
+    .field > span, .field > label { color: #607789; font-size: 9px; font-weight: 650; }
+    .field input, .field select { width: 100%; min-width: 0; height: 35px; padding: 0 10px; border: 1px solid #dfe7ed; border-radius: 7px; color: #283f50; background: #fff; font-size: 10px; }
+    .field input:focus, .field select:focus { border-color: #76a3bf; outline: 3px solid #4d94bd1c; }
+    .field small { color: #8798a3; font-size: 8px; line-height: 1.45; }
+    .form-section { margin-top: 17px; padding-top: 15px; border-top: 1px solid var(--line-soft); }
+    .form-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .form-section-heading h3 { margin: 0; color: #2e4657; font-size: 11px; }
+    .form-section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 8px; line-height: 1.45; }
+    .switch-list { display: grid; gap: 7px; }
+    .switch-row { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 9px 11px; border: 1px solid #e6edf1; border-radius: 8px; background: #fbfcfd; cursor: pointer; }
+    .switch-copy { display: grid; gap: 4px; }
+    .switch-copy strong { color: #354d5d; font-size: 9px; }
+    .switch-copy small { color: #81939e; font-size: 8px; line-height: 1.4; }
+    .switch { width: 36px; height: 21px; position: relative; flex: 0 0 auto; }
+    .switch input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+    .switch-track { position: absolute; inset: 0; border-radius: 999px; background: #bdc9d0; transition: background .16s ease; }
+    .switch-thumb { width: 15px; height: 15px; position: absolute; top: 3px; left: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #10283833; transition: transform .16s ease; }
+    .switch input:checked + .switch-track { background: var(--teal); }
+    .switch input:checked + .switch-track + .switch-thumb { transform: translateX(15px); }
+    .switch input:focus-visible + .switch-track { outline: 3px solid #2b779348; outline-offset: 2px; }
+    .settings-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 17px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+    .save-feedback { min-height: 18px; color: var(--muted); font-size: 9px; }
+    .save-feedback.success { color: var(--green); }
+    .save-feedback.error { color: var(--red); }
+    .action-group { display: flex; gap: 7px; }
+    .button { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border: 1px solid #d9e3e9; border-radius: 7px; color: #365367; background: #fff; font-size: 9px; font-weight: 700; white-space: nowrap; }
+    .button:hover { border-color: #9eb8c7; background: #f9fbfc; }
+    .button-primary { border-color: #0e3855; color: #fff; background: #0e3855; }
+    .button-primary:hover { border-color: #164f70; background: #164f70; }
+    .button svg { width: 14px; height: 14px; }
+    .button-small { min-height: 28px; padding-inline: 8px; font-size: 8px; }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line-soft); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { height: 34px; padding: 0 10px; color: #778b99; background: #f6f9fa; font-size: 8px; font-weight: 750; white-space: nowrap; }
+    td { min-height: 42px; padding: 9px 10px; border-top: 1px solid var(--line-soft); color: #415968; font-size: 9px; vertical-align: middle; }
+    td strong { color: #2d4657; font-size: 9px; }
+    .code { color: #2b6f91; font-variant-numeric: tabular-nums; }
+    .status { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-size: 8px; font-weight: 700; white-space: nowrap; }
+    .status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    .status.off { color: #86959e; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+    .text-action { padding: 4px 5px; border: 0; border-radius: 4px; color: #286d8d; background: transparent; font-size: 8px; font-weight: 650; }
+    .text-action:hover { background: #edf4f7; }
+    .text-action.danger { color: #a44842; }
+    .inline-add { display: flex; align-items: flex-end; gap: 8px; margin: 10px 0; }
+    .inline-add .field { flex: 1; }
+    .inline-add .field.code-field { flex: 0 0 105px; }
+    .empty-state { padding: 23px 12px; color: var(--muted); text-align: center; font-size: 9px; }
+    .callout { display: flex; align-items: flex-start; gap: 8px; margin-top: 11px; padding: 10px 11px; border: 1px solid #dce8ee; border-radius: 8px; color: #536f80; background: #f5f9fb; font-size: 8px; line-height: 1.5; }
+    .callout strong { color: #34596f; }
+
+    /* Proposal one: familiar settings rail with a quiet, broad editor. */
+    .v1-layout { display: grid; grid-template-columns: 205px minmax(0, 1fr); gap: 15px; align-items: start; }
+    .v1-nav { position: sticky; top: 74px; padding: 11px 8px; }
+    .nav-title { padding: 2px 7px 10px; }
+    .nav-title strong { display: block; color: #314b5d; font-size: 10px; }
+    .nav-title small { color: #8c9ca7; font-size: 8px; }
+    .nav-search { height: 31px; display: flex; align-items: center; gap: 6px; margin: 0 4px 10px; padding: 0 8px; border: 1px solid #e3eaf0; border-radius: 6px; color: #91a2ad; }
+    .nav-search svg { width: 13px; height: 13px; flex: 0 0 auto; }
+    .nav-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); font-size: 8px; }
+    .v1-editor { min-width: 0; }
+
+    /* Proposal two: overview first, selected areas unfold below. */
+    .v2-overview { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(210px, .6fr); gap: 13px; margin-bottom: 13px; }
+    .v2-hero { min-height: 125px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 19px; border-radius: 10px; color: #fff; background: var(--navy); }
+    .v2-hero h2 { margin: 0; color: #fff; font-size: 17px; letter-spacing: -.3px; }
+    .v2-hero p { max-width: 420px; margin: 6px 0 0; color: #c3d5df; font-size: 9px; line-height: 1.5; }
+    .v2-hero .button { flex: 0 0 auto; border-color: #ffffff44; color: #fff; background: #ffffff12; }
+    .overview-facts { display: grid; gap: 7px; }
+    .fact { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .fact span { color: var(--muted); font-size: 8px; }
+    .fact strong { color: var(--ink); font-size: 10px; }
+    .v2-areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 15px; }
+    .v2-area-group { min-width: 0; padding: 3px 7px; border-top: 1px solid var(--line); }
+    .v2-area-group h3 { margin: 6px 0 4px; color: #8396a1; font-size: 8px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+    .v2-area-link { width: 100%; min-height: 37px; display: grid; grid-template-columns: 19px minmax(0,1fr) 12px; align-items: center; gap: 7px; padding: 4px 2px; border: 0; border-bottom: 1px solid var(--line-soft); color: #526b79; background: transparent; text-align: left; }
+    .v2-area-link:hover, .v2-area-link.active { color: #205e7c; background: #f4f8fa; }
+    .v2-area-link svg { width: 15px; height: 15px; color: #59849a; }
+    .v2-area-link strong { overflow: hidden; font-size: 8px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .v2-area-link > span:last-child { color: #91a1ab; font-size: 13px; text-align: right; }
+    .v2-editor { min-width: 0; }
+
+    /* Proposal three: navigation sits along the top of the work area. */
+    .v3-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+    .v3-tabs { display: flex; gap: 3px; overflow-x: auto; }
+    .v3-tabs button { min-height: 31px; flex: 0 0 auto; padding: 0 10px; border: 0; border-radius: 6px; color: #738895; background: transparent; font-size: 8px; font-weight: 700; }
+    .v3-tabs button.active { color: #fff; background: var(--navy); }
+    .v3-layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; align-items: start; }
+    .v3-editor { min-width: 0; }
+    .context-panel { position: sticky; top: 74px; padding: 14px; }
+    .context-panel h2 { margin: 0; color: var(--ink); font-size: 11px; }
+    .context-panel > p { margin: 5px 0 12px; color: var(--muted); font-size: 8px; line-height: 1.45; }
+    .context-item { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 8px; }
+    .context-item span { color: var(--muted); }
+    .context-item strong { color: #345164; text-align: right; }
+    .context-help { margin-top: 9px; padding: 9px; border-radius: 7px; color: #496d7f; background: #f2f7f9; font-size: 8px; line-height: 1.5; }
+
+    /* Proposal four: a directory that puts discovery and editing on one canvas. */
+    .v4-directory { display: grid; grid-template-columns: minmax(230px, .72fr) minmax(0, 1.5fr); gap: 13px; align-items: start; }
+    .directory-panel { padding: 13px 10px; }
+    .directory-panel .nav-search { margin-bottom: 7px; }
+    .directory-panel .settings-group + .settings-group { margin-top: 7px; }
+    .directory-panel .area-link { min-height: 42px; grid-template-columns: 24px minmax(0, 1fr) 10px; gap: 6px; }
+    .directory-panel .area-icon { width: 23px; height: 23px; }
+    .directory-panel .area-copy small { display: none; }
+    .v4-editor { min-width: 0; }
+    .directory-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 11px; color: var(--muted); font-size: 8px; }
+    .directory-summary strong { color: #395a6d; font-size: 9px; }
+
+    /* Proposal five: task-based groups and a wider editing surface. */
+    .v5-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; padding: 13px 16px; border: 1px solid #d7e4eb; border-radius: 9px; background: #f5f9fb; }
+    .v5-banner strong { display: block; color: #29495e; font-size: 10px; }
+    .v5-banner p { margin: 4px 0 0; color: #728997; font-size: 8px; }
+    .v5-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 13px; align-items: start; }
+    .v5-editor { min-width: 0; }
+    .overview-rows { margin-top: 12px; border-top: 1px solid var(--line-soft); }
+    .overview-row { width: 100%; min-height: 52px; display: grid; grid-template-columns: 29px minmax(0,1fr) 14px; align-items: center; gap: 9px; padding: 6px 5px; border: 0; border-bottom: 1px solid var(--line-soft); color: var(--body); background: #fff; text-align: left; }
+    .overview-row:hover { background: #f7fafb; }
+    .overview-row strong { display: block; color: #334d5e; font-size: 9px; }
+    .overview-row small { display: block; margin-top: 3px; color: #83949f; font-size: 8px; }
+    .overview-row > span:last-child { color: #3a7996; font-size: 13px; }
+    .task-list { padding: 10px; }
+    .task-list h2 { margin: 3px 6px 8px; color: #405d6e; font-size: 9px; }
+    .task-link { width: 100%; min-height: 47px; display: grid; grid-template-columns: 25px minmax(0, 1fr) 12px; align-items: center; gap: 7px; padding: 5px 6px; border: 0; border-radius: 6px; color: var(--body); background: transparent; text-align: left; }
+    .task-link:hover, .task-link.active { background: #eef5f8; }
+    .task-check { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: #287c69; background: #e6f3ee; font-size: 10px; }
+    .task-link strong { display: block; color: #365365; font-size: 8px; }
+    .task-link small { display: block; margin-top: 3px; color: #8b9aa3; font-size: 7px; }
+
+    .prototype-nav { height: 56px; position: fixed; z-index: 40; right: 17px; bottom: 15px; left: 225px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px 7px 13px; border: 1px solid #d5e0e7; border-radius: 11px; background: rgba(255,255,255,.97); box-shadow: 0 9px 27px #102d401a; }
+    .prototype-copy { min-width: 0; display: grid; gap: 3px; }
+    .prototype-copy strong { overflow: hidden; color: var(--ink); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+    .prototype-copy span { overflow: hidden; color: var(--muted); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+    .prototype-controls { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 21px; height: 21px; border: 0; border-radius: 50%; color: transparent; background: #dce6eb; }
+    .dot.active { width: 33px; border-radius: 999px; background: var(--teal); }
+    .next-button { min-height: 37px; display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; padding: 0 12px; border: 0; border-radius: 7px; color: #fff; background: var(--navy); font-size: 9px; font-weight: 750; }
+    .next-button:hover { background: #174e67; }
+    .toast { min-height: 40px; position: fixed; z-index: 70; top: 70px; right: 15px; display: flex; align-items: center; padding: 0 12px; border: 1px solid #d6e1e7; border-radius: 8px; color: var(--ink); background: #fff; box-shadow: 0 8px 24px #102d401a; font-size: 9px; opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .16s ease, transform .16s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { color: var(--red); }
+    @media (max-width: 1120px) {
+      .app { grid-template-columns: 64px minmax(0,1fr); }
+      .sidebar { align-items: center; padding-inline: 8px; }
+      .brand { padding: 0; }
+      .brand > span:not(.brand-mark), .company-copy, .company > span:last-child, .nav-label, .app-link > span:last-child, .profile-copy { display: none; }
+      .company { width: 43px; justify-content: center; padding: 6px; }
+      .app-link { width: 43px; justify-content: center; padding: 0; }
+      .profile { width: 43px; justify-content: center; }
+      .prototype-nav { left: 76px; }
+      .v2-areas { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 800px) {
+      .v1-layout, .v2-overview, .v3-layout, .v4-directory, .v5-layout { grid-template-columns: minmax(0,1fr); }
+      .v1-nav, .context-panel { position: static; }
+      .v1-nav .settings-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+      .v1-nav .settings-group { display: contents; }
+      .v1-nav .settings-group h3 { display: none; }
+      .v2-areas { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .v3-toolbar { align-items: stretch; flex-direction: column; }
+      .v3-tabs { padding-bottom: 2px; }
+      .directory-panel .settings-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px; }
+      .directory-panel .settings-group { display: contents; }
+      .directory-panel .settings-group h3 { display: none; }
+      .task-list .settings-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 560px) {
+      .app { display: block; }
+      .sidebar { height: 50px; min-height: 50px; position: sticky; z-index: 30; flex-direction: row; justify-content: flex-start; overflow-x: auto; border-right: 0; border-bottom: 1px solid #143548; padding: 6px 8px; }
+      .brand, .company, .profile { display: none; }
+      .nav-group { display: flex; flex: 0 0 auto; gap: 3px; }
+      .app-link { width: 36px; height: 36px; min-height: 36px; }
+      .topbar { height: 50px; padding: 0 12px; }
+      .top-search { width: 36px; padding: 0 10px; }
+      .top-search input, .top-search kbd, .top-user > span:last-child { display: none; }
+      .content { padding: 18px 11px 88px; }
+      .page-heading { margin-bottom: 14px; }
+      .page-heading h1 { font-size: 25px; }
+      .v1-nav .settings-list, .directory-panel .settings-list, .task-list .settings-list { grid-template-columns: minmax(0,1fr); }
+      .v2-hero { align-items: flex-start; flex-direction: column; }
+      .v2-areas { grid-template-columns: minmax(0,1fr); gap: 8px; }
+      .field-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+      .field.wide { grid-column: auto; }
+      .form-panel { padding: 14px 12px 12px; }
+      .settings-actions { align-items: stretch; flex-direction: column; }
+      .save-feedback { min-height: 16px; }
+      .action-group { width: 100%; }
+      .action-group .button { flex: 1; }
+      .inline-add { align-items: stretch; flex-direction: column; }
+      .inline-add .field.code-field { flex: auto; }
+      .prototype-nav { right: 7px; bottom: 7px; left: 7px; height: 53px; padding-left: 9px; }
+      .prototype-copy { max-width: 120px; }
+      .prototype-controls { gap: 3px; }
+      .dot { width: 17px; height: 17px; }
+      .dot.active { width: 27px; }
+      .next-button { min-height: 34px; padding-inline: 8px; }
+      .v3-layout { gap: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navegação principal">
+      <div class="brand"><span class="brand-mark">k</span><span>kima <small>finance</small></span></div>
+      <button class="company" type="button" data-toast="Empresa de demonstração">
+        <span class="company-mark">K</span><span class="company-copy"><strong>Empresa de demonstração</strong><small>Espaço de trabalho</small></span><span aria-hidden="true">⌄</span>
+      </button>
+      <div class="nav-group">
+        <span class="nav-label">MENU PRINCIPAL</span>
+        <button class="app-link" type="button" data-toast="Pré-visualização: Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Dashboard</span></button>
+        <button class="app-link" type="button" data-toast="Pré-visualização: Contabilidade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 4.5v17M9 6h7M9 10h7"/></svg><span>Contabilidade</span></button>
+        <button class="app-link" type="button" data-toast="Pré-visualização: Financeiro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M16 14h.01M7 5V3h11"/></svg><span>Financeiro</span></button>
+        <button class="app-link" type="button" data-toast="Pré-visualização: Relatórios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 2 6-7"/></svg><span>Relatórios</span></button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">GESTÃO</span>
+        <button class="app-link" type="button" data-toast="Pré-visualização: Clientes e fornecedores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7" r="3.5"/><path d="M17 11a3.5 3.5 0 0 0 0-7M21 20v-1.5a4 4 0 0 0-3-3.87"/></svg><span>Clientes e fornecedores</span></button>
+        <button class="app-link active" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.9-1.7 2.9-2.2-.5a7.7 7.7 0 0 1-1.7 1l-.5 2.1h-3.4l-.5-2.1a7.7 7.7 0 0 1-1.7-1l-2.2.5-1.7-2.9 1.1-1.9a7.4 7.4 0 0 1 0-2l-1.1-1.9 1.7-2.9 2.2.5a7.7 7.7 0 0 1 1.7-1l.5-2.1h3.4l.5 2.1a7.7 7.7 0 0 1 1.7 1l2.2-.5 1.7 2.9-1.1 1.9a7.4 7.4 0 0 1 0 2Z" transform="translate(-1 -1) scale(.96)"/></svg><span>Configurações</span></button>
+      </div>
+      <div class="profile"><span class="profile-avatar">KD</span><span class="profile-copy"><strong>Utilizador de demonstração</strong><small>Administrador</small></span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="crumbs"><span class="crumb-mark">k</span><span>Empresa de demonstração</span><span aria-hidden="true">/</span><strong>Configurações</strong></div>
+        <div class="topbar-right">
+          <label class="top-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="globalSearch" type="search" placeholder="Pesquisar áreas..." aria-label="Pesquisar áreas de configuração"><kbd>Ctrl K</kbd></label>
+          <span class="top-user"><span class="top-avatar">KD</span><span>Utilizador de demonstração</span></span>
+        </div>
+      </header>
+      <div class="content">
+        <header class="page-heading"><h1>Configurações</h1><p>Dados da empresa, contabilidade, acessos e preferências num só espaço.</p></header>
+        <div class="prototype-stage">
+          <section class="variant active" id="variant-0">
+            <div class="v1-layout">
+              <aside class="panel v1-nav"><div class="nav-title"><strong>Áreas de configuração</strong><small>Escolha uma definição para editar</small></div><label class="nav-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input class="area-search" type="search" placeholder="Pesquisar áreas..." aria-label="Pesquisar áreas"></label><div class="settings-list" id="navOne"></div></aside>
+              <div class="v1-editor" id="editorOne"></div>
+            </div>
+          </section>
+          <section class="variant" id="variant-1">
+            <div class="v2-overview">
+              <div class="v2-hero"><div><div class="eyebrow" style="color:#bdd3df">ADMINISTRAÇÃO DA EMPRESA</div><h2 id="companyHero">Empresa de demonstração</h2><p>Gerencie os dados, os períodos contabilísticos, os acessos e as preferências desta organização.</p></div><button class="button" type="button" data-section="empresa">Editar dados da empresa <span aria-hidden="true">→</span></button></div>
+              <div class="overview-facts"><div class="fact"><span>Exercício ativo</span><strong id="yearFact">2026</strong></div><div class="fact"><span>Contas financeiras</span><strong>3 ativas</strong></div><div class="fact"><span>Idioma</span><strong>Português (Angola)</strong></div></div>
+            </div>
+            <div class="v2-areas" id="areaTiles"></div>
+            <div class="v2-editor" id="editorTwo"></div>
+          </section>
+          <section class="variant" id="variant-2">
+            <div class="v3-toolbar"><nav class="v3-tabs" id="tabsThree" aria-label="Áreas de configuração"></nav><span class="status">Alterações guardadas</span></div>
+            <div class="v3-layout"><div class="v3-editor" id="editorThree"></div><aside class="panel context-panel"><h2 id="contextTitle">Resumo</h2><p id="contextDesc">Informação da área selecionada.</p><div id="contextRows"></div><div class="context-help">As alterações são guardadas neste protótipo, neste navegador.</div></aside></div>
+          </section>
+          <section class="variant" id="variant-3">
+            <div class="v4-directory"><aside class="panel directory-panel"><div class="nav-title"><strong>Índice de definições</strong><small>Filtre e abra uma área</small></div><label class="nav-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input class="area-search" type="search" placeholder="Pesquisar..." aria-label="Pesquisar áreas"></label><div class="settings-list" id="navFour"></div></aside><div class="v4-editor"><div class="directory-summary"><strong id="directoryTitle">Dados da empresa</strong><span>Definições da organização</span></div><div id="editorFour"></div></div></div>
+          </section>
+          <section class="variant" id="variant-4">
+            <div class="v5-banner"><div><strong>Centro de administração</strong><p>Atualize dados essenciais e mantenha a operação alinhada.</p></div><span class="status">Alterações guardadas</span></div>
+            <div class="v5-layout"><div class="v5-editor" id="editorFive"></div><aside class="panel task-list"><h2>Áreas de configuração</h2><div class="settings-list" id="navFive"></div></aside></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <nav class="prototype-nav" aria-label="Navegação entre propostas">
+    <div class="prototype-copy"><strong id="variantTitle">1 · Espaço de trabalho</strong><span id="variantDescription">Navegação lateral e formulário direto</span></div>
+    <div class="prototype-controls">
+      <button class="dot active" type="button" data-go="0" aria-label="Proposta 1"></button>
+      <button class="dot" type="button" data-go="1" aria-label="Proposta 2"></button>
+      <button class="dot" type="button" data-go="2" aria-label="Proposta 3"></button>
+      <button class="dot" type="button" data-go="3" aria-label="Proposta 4"></button>
+      <button class="dot" type="button" data-go="4" aria-label="Proposta 5"></button>
+      <button class="next-button" type="button" id="next">Seguinte <span aria-hidden="true">→</span></button>
+    </div>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "kima-settings-redesign-demo-v1";
+      const initialState = {
+        company: { name:"Empresa de demonstração, Lda.", nif:"5410000000", phone:"+244 900 000 000", email:"financeiro@exemplo.ao", address:"Talatona, Luanda", province:"Luanda", country:"Angola" },
+        accounting: { fiscalYear:"2026", exerciseStart:"2026-01-01", exerciseEnd:"2026-12-31", lockClosedPeriod:true, closedPeriods:["2026-01","2026-02"] },
+        accountants: [
+          { id:"member-1", name:"Utilizador de demonstração", email:"admin@exemplo.ao", role:"Administrador", active:true },
+          { id:"member-2", name:"Contabilista de exemplo", email:"contabilidade@exemplo.ao", role:"Contabilista", active:true }
+        ],
+        accounts: [
+          { code:"4.1", name:"Caixa", className:"Meios monetários", nature:"Devedora", active:true },
+          { code:"4.2", name:"Depósitos à ordem", className:"Meios monetários", nature:"Devedora", active:true },
+          { code:"7.1", name:"Vendas", className:"Proveitos", nature:"Credora", active:true }
+        ],
+        diaries: [
+          { code:"BNC", name:"Bancos", type:"Financeiro", active:true },
+          { code:"CMP", name:"Compras", type:"Operacional", active:true },
+          { code:"VND", name:"Vendas", type:"Operacional", active:true }
+        ],
+        finance: [
+          { id:"finance-1", name:"Caixa principal", kind:"Caixa", institution:"—", code:"4.1", balance:"1250000", active:true },
+          { id:"finance-2", name:"Conta à ordem", kind:"Banco", institution:"Banco de demonstração", code:"4.2", balance:"8420000", active:true },
+          { id:"finance-3", name:"Fundo de maneio", kind:"Caixa", institution:"—", code:"4.1", balance:"180000", active:true }
+        ],
+        preferences: { language:"Português (Angola)", dateFormat:"DD/MM/AAAA", emailNotifications:true, balanceAlerts:true }
+      };
+      const areas = [
+        { id:"empresa", group:"Empresa", title:"Dados da empresa", description:"Nome, NIF, endereço e contactos.", icon:"building" },
+        { id:"exercicios", group:"Empresa", title:"Exercícios e períodos", description:"Exercício ativo e bloqueios contabilísticos.", icon:"calendar" },
+        { id:"equipa-acessos", group:"Acessos", title:"Equipa e acessos", description:"Gerir contabilistas e convites da empresa.", icon:"users" },
+        { id:"plano-de-contas", group:"Contabilidade", title:"Plano de contas", description:"Contas PGC disponíveis nos lançamentos.", icon:"book" },
+        { id:"diarios", group:"Contabilidade", title:"Diários", description:"Criar e configurar diários contabilísticos.", icon:"receipt" },
+        { id:"contas-financeiras", group:"Financeiro", title:"Contas financeiras", description:"Caixa e contas bancárias da empresa.", icon:"wallet" },
+        { id:"preferencias", group:"Preferências", title:"Preferências", description:"Idioma, formato de datas e alertas.", icon:"settings" }
+      ];
+      const variants = [
+        ["1 · Espaço de trabalho","Navegação lateral e formulário direto"],
+        ["2 · Visão geral da empresa","Resumo no topo e áreas logo à mão"],
+        ["3 · Navegação por separadores","Editor amplo com contexto lateral"],
+        ["4 · Índice de definições","Lista compacta e edição sem distrações"],
+        ["5 · Centro de administração","Tarefas frequentes ao lado do editor"]
+      ];
+      const groupOrder = ["Empresa","Acessos","Contabilidade","Financeiro","Preferências"];
+      const contextById = {
+        empresa:["Identificação da empresa","Usada em documentos e relatórios."],
+        exercicios:["Exercício contabilístico","Datas e meses encerrados para os lançamentos."],
+        "equipa-acessos":["Membros da empresa","Acesso de contabilistas e administradores."],
+        "plano-de-contas":["Plano contabilístico","Estrutura de contas usada nos registos."],
+        diarios:["Diários contabilísticos","Tipos de lançamentos da organização."],
+        "contas-financeiras":["Caixa e bancos","Contas usadas na gestão de tesouraria."],
+        preferencias:["Preferências locais","Idioma, datas e notificações deste espaço."]
+      };
+      const deepCopy = (value) => JSON.parse(JSON.stringify(value));
+      const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+      const iconPaths = {
+        building:'<path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h1m4 0h1m-6 4h1m4 0h1m-5 8v-4h4v4"/>',
+        calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+        users:'<path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7" r="3.5"/><path d="M17 11a3.5 3.5 0 0 0 0-7M21 20v-1.5a4 4 0 0 0-3-3.87"/>',
+        book:'<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 4.5v17M9 6h7M9 10h7"/>',
+        receipt:'<path d="M5 3h14v18l-3-2-4 2-4-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h4"/>',
+        wallet:'<rect x="3" y="5" width="18" height="15" rx="2.5"/><path d="M3 9h18m-5 5h.01M7 5V3h11"/>',
+        settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.9-1.7 2.9-2.2-.5a7.7 7.7 0 0 1-1.7 1l-.5 2.1h-3.4l-.5-2.1a7.7 7.7 0 0 1-1.7-1l-2.2.5-1.7-2.9 1.1-1.9a7.4 7.4 0 0 1 0-2l-1.1-1.9 1.7-2.9 2.2.5a7.7 7.7 0 0 1 1.7-1l.5-2.1h3.4l.5 2.1a7.7 7.7 0 0 1 1.7 1l2.2-.5 1.7 2.9-1.1 1.9a7.4 7.4 0 0 1 0 2Z" transform="translate(-1 -1) scale(.96)"/>'
+      };
+      const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name] || iconPaths.settings}</svg>`;
+      const groupDescription = (id) => areas.find((area) => area.id === id)?.description || "";
+      let savedState = deepCopy(initialState);
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) savedState = { ...deepCopy(initialState), ...JSON.parse(stored) };
+      } catch (error) {
+        console.error("Não foi possível carregar as definições guardadas.", error);
+      }
+      let draft = deepCopy(savedState);
+      let selectedId = "empresa";
+      let currentVariant = 0;
+      let toastTimer;
+      const toast = (message, isError = false) => {
+        const node = document.getElementById("toast");
+        node.textContent = message;
+        node.classList.toggle("error", isError);
+        node.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => node.classList.remove("show"), 2300);
+      };
+      const renderAreaLink = (area, style = "") => {
+        const active = selectedId === area.id;
+        const current = active ? ' aria-current="page"' : "";
+        if (style === "task") return `<button type="button" class="task-link${active ? " active" : ""}" data-section="${area.id}"${current}><span class="task-check">${active ? "✓" : icon(area.icon)}</span><span><strong>${area.title}</strong><small>${area.description}</small></span><span aria-hidden="true">›</span></button>`;
+        return `<button type="button" class="area-link${active ? " active" : ""}" data-section="${area.id}"${current}><span class="area-icon">${icon(area.icon)}</span><span class="area-copy"><strong>${area.title}</strong><small>${area.description}</small></span><span class="area-arrow" aria-hidden="true">›</span></button>`;
+      };
+      const renderNav = (style = "") => groupOrder.map((group) => {
+        const grouped = areas.filter((area) => area.group === group);
+        return `<section class="settings-group"><h3>${group}</h3>${grouped.map((area) => renderAreaLink(area, style)).join("")}</section>`;
+      }).join("");
+      const renderAreaGroups = () => groupOrder.map((group) => {
+        const grouped = areas.filter((area) => area.group === group);
+        return `<section class="v2-area-group"><h3>${group}</h3>${grouped.map((area) => `<button class="v2-area-link${selectedId === area.id ? " active" : ""}" type="button" data-section="${area.id}"${selectedId === area.id ? ' aria-current="page"' : ""}>${icon(area.icon)}<strong>${area.title}</strong><span aria-hidden="true">›</span></button>`).join("")}</section>`;
+      }).join("");
+      const field = (label, path, value, options = {}) => {
+        const wide = options.wide ? " wide" : "";
+        const inputType = options.type || "text";
+        const required = options.required ? " required" : "";
+        const hint = options.hint ? `<small>${options.hint}</small>` : "";
+        const labelMarkup = `<span>${label}${options.required ? " *" : ""}</span>`;
+        if (options.options) return `<label class="field${wide}">${labelMarkup}<select data-setting="${path}">${options.options.map((option) => `<option${option === value ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>${hint}</label>`;
+        return `<label class="field${wide}">${labelMarkup}<input type="${inputType}" data-setting="${path}" value="${escapeHtml(value)}"${required}${options.maxLength ? ` maxlength="${options.maxLength}"` : ""}>${hint}</label>`;
+      };
+      const switchRow = (title, help, path, checked) => `<label class="switch-row"><span class="switch-copy"><strong>${title}</strong><small>${help}</small></span><span class="switch"><input type="checkbox" data-setting="${path}" aria-label="${title}"${checked ? " checked" : ""}><span class="switch-track"></span><span class="switch-thumb"></span></span></label>`;
+      const monthName = (period) => {
+        const date = new Date(`${period}-01T12:00:00`);
+        return new Intl.DateTimeFormat("pt-AO", { month:"long", year:"numeric" }).format(date);
+      };
+      const table = (headers, rows, empty) => `<div class="table-wrap"><table><thead><tr>${headers.map((header) => `<th>${header}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${headers.length}"><div class="empty-state">${empty}</div></td></tr>`}</tbody></table></div>`;
+      const sectionFields = (id) => {
+        if (id === "empresa") return `<div class="field-grid">
+          ${field("Nome da empresa","company.name",draft.company.name,{wide:true,required:true})}
+          ${field("NIF","company.nif",draft.company.nif,{required:true})}
+          ${field("Telefone","company.phone",draft.company.phone,{type:"tel"})}
+          ${field("E-mail financeiro","company.email",draft.company.email,{type:"email",wide:true})}
+          ${field("Morada","company.address",draft.company.address,{wide:true})}
+          ${field("Província","company.province",draft.company.province)}
+          ${field("País","company.country",draft.company.country)}
+        </div><div class="callout"><span>${icon("building")}</span><span>Estes dados identificam a empresa em documentos, relatórios e operações da conta. Os valores apresentados são demonstrativos.</span></div>`;
+        if (id === "exercicios") {
+          const periods = [...draft.accounting.closedPeriods].sort().reverse().map((period) => `<tr><td><strong>${escapeHtml(monthName(period))}</strong><br><small class="code">${period}</small></td><td><span class="status${draft.accounting.lockClosedPeriod ? "" : " off"}">${draft.accounting.lockClosedPeriod ? "Bloqueado" : "Suspenso"}</span></td><td><button class="text-action danger" type="button" data-remove-period="${period}">Reabrir</button></td></tr>`).join("");
+          return `<div class="form-section-heading"><div><h3>Exercício ativo</h3><p>Os novos lançamentos respeitam este intervalo.</p></div><span class="status">Em configuração</span></div><div class="field-grid">
+            ${field("Ano do exercício","accounting.fiscalYear",draft.accounting.fiscalYear,{required:true,maxLength:4})}
+            ${field("Data de início","accounting.exerciseStart",draft.accounting.exerciseStart,{type:"date",required:true})}
+            ${field("Data de fim","accounting.exerciseEnd",draft.accounting.exerciseEnd,{type:"date",required:true})}
+          </div><div class="form-section"><div class="form-section-heading"><div><h3>Períodos encerrados</h3><p>Bloqueie meses para impedir lançamentos retroativos.</p></div></div>${switchRow("Bloquear períodos encerrados","Rejeitar operações com data num mês bloqueado.","accounting.lockClosedPeriod",draft.accounting.lockClosedPeriod)}<div class="inline-add"><label class="field"><span>Adicionar mês encerrado</span><input id="periodInput" type="month" min="${draft.accounting.exerciseStart.slice(0,7)}" max="${draft.accounting.exerciseEnd.slice(0,7)}"></label><button class="button" type="button" data-add-period>Adicionar mês</button></div>${table(["Período","Estado","Ação"],periods,"Ainda não existem períodos encerrados.")}</div>`;
+        }
+        if (id === "preferencias") return `<div class="field-grid">
+            ${field("Idioma","preferences.language",draft.preferences.language,{options:["Português (Angola)","Português (Portugal)"]})}
+            ${field("Formato da data","preferences.dateFormat",draft.preferences.dateFormat,{options:["DD/MM/AAAA","AAAA-MM-DD"]})}
+          </div><div class="form-section"><div class="form-section-heading"><div><h3>Notificações e alertas</h3><p>Escolha os avisos que pretende receber.</p></div></div><div class="switch-list">
+            ${switchRow("Notificações por e-mail","Receber avisos sobre documentos e operações.","preferences.emailNotifications",draft.preferences.emailNotifications)}
+            ${switchRow("Alertas de saldo","Notificar quando uma conta atingir o limite definido.","preferences.balanceAlerts",draft.preferences.balanceAlerts)}
+          </div></div>`;
+        if (id === "equipa-acessos") {
+          const rows = draft.accountants.map((member) => `<tr><td><strong>${escapeHtml(member.name)}</strong></td><td>${escapeHtml(member.email)}</td><td>${escapeHtml(member.role)}</td><td><span class="status${member.active ? "" : " off"}">${member.active ? "Ativo" : "Inativo"}</span></td><td><div class="row-actions"><button class="text-action" type="button" data-member-toggle="${member.id}">${member.active ? "Desativar" : "Ativar"}</button>${member.role !== "Administrador" ? `<button class="text-action danger" type="button" data-member-remove="${member.id}">Remover</button>` : ""}</div></td></tr>`).join("");
+          return `<div class="form-section-heading"><div><h3>Membros da empresa</h3><p>Convide contabilistas para colaborar neste espaço.</p></div><span class="status">${draft.accountants.length} membros</span></div><div class="inline-add" id="inviteForm"><label class="field"><span>Nome</span><input name="name" placeholder="Nome do contabilista"></label><label class="field"><span>E-mail</span><input name="email" type="email" placeholder="nome@empresa.ao"></label><button class="button button-primary" type="button" data-add-member>Adicionar</button></div>${table(["Nome","E-mail","Perfil","Acesso","Ações"],rows,"Ainda não existem membros.")}<div class="callout"><span>${icon("users")}</span><span>Protótipo local: adicionar membros altera apenas os dados guardados neste navegador. Não envia convites.</span></div>`;
+        }
+        if (id === "plano-de-contas") {
+          const rows = draft.accounts.map((account) => `<tr><td class="code">${escapeHtml(account.code)}</td><td><strong>${escapeHtml(account.name)}</strong></td><td>${escapeHtml(account.className)}</td><td>${escapeHtml(account.nature)}</td><td><span class="status${account.active ? "" : " off"}">${account.active ? "Ativa" : "Inativa"}</span></td><td><button class="text-action" type="button" data-account-toggle="${account.code}">${account.active ? "Desativar" : "Ativar"}</button></td></tr>`).join("");
+          return `<div class="form-section-heading"><div><h3>Contas disponíveis</h3><p>Estrutura de demonstração do Plano Geral de Contabilidade de Angola.</p></div><span class="status">${draft.accounts.length} contas</span></div><div class="inline-add" id="accountForm"><label class="field code-field"><span>Código</span><input name="code" placeholder="4.3"></label><label class="field"><span>Designação</span><input name="name" placeholder="Nome da conta"></label><label class="field"><span>Natureza</span><select name="nature"><option>Devedora</option><option>Credora</option></select></label><button class="button" type="button" data-add-account>Adicionar conta</button></div>${table(["Código","Designação","Classe","Natureza","Estado","Ação"],rows,"Ainda não existem contas.")}<div class="callout"><span>${icon("book")}</span><span>A estrutura PGC exibida é demonstrativa; confirme as contas com a equipa contabilística antes de utilizar dados reais.</span></div>`;
+        }
+        if (id === "diarios") {
+          const rows = draft.diaries.map((journal) => `<tr><td class="code">${escapeHtml(journal.code)}</td><td><strong>${escapeHtml(journal.name)}</strong></td><td>${escapeHtml(journal.type)}</td><td><span class="status${journal.active ? "" : " off"}">${journal.active ? "Ativo" : "Inativo"}</span></td><td><button class="text-action" type="button" data-diary-toggle="${journal.code}">${journal.active ? "Desativar" : "Ativar"}</button></td></tr>`).join("");
+          return `<div class="form-section-heading"><div><h3>Diários contabilísticos</h3><p>Organize os tipos de lançamento usados pela empresa.</p></div><span class="status">${draft.diaries.filter((item) => item.active).length} ativos</span></div><div class="inline-add" id="diaryForm"><label class="field code-field"><span>Código</span><input name="code" maxlength="5" placeholder="REC"></label><label class="field"><span>Nome do diário</span><input name="name" placeholder="Recebimentos"></label><label class="field"><span>Tipo</span><select name="type"><option>Operacional</option><option>Financeiro</option><option>Ajustamento</option></select></label><button class="button" type="button" data-add-diary>Criar diário</button></div>${table(["Código","Nome","Tipo","Estado","Ação"],rows,"Ainda não existem diários.")}`;
+        }
+        const rows = draft.finance.map((account) => `<tr><td><strong>${escapeHtml(account.name)}</strong><br><small>${escapeHtml(account.institution)}</small></td><td>${escapeHtml(account.kind)}</td><td class="code">${escapeHtml(account.code)}</td><td>${money(account.balance)}</td><td><span class="status${account.active ? "" : " off"}">${account.active ? "Ativa" : "Inativa"}</span></td><td><button class="text-action" type="button" data-finance-toggle="${account.id}">${account.active ? "Desativar" : "Ativar"}</button></td></tr>`).join("");
+        return `<div class="form-section-heading"><div><h3>Caixa e contas bancárias</h3><p>Contas utilizadas na gestão de tesouraria.</p></div><span class="status">${draft.finance.filter((item) => item.active).length} ativas</span></div><div class="inline-add" id="financeForm"><label class="field"><span>Nome da conta</span><input name="name" placeholder="Conta de operações"></label><label class="field"><span>Tipo</span><select name="kind"><option>Banco</option><option>Caixa</option></select></label><label class="field"><span>Instituição</span><input name="institution" placeholder="Nome do banco"></label><label class="field code-field"><span>Código PGC</span><input name="code" placeholder="4.2"></label><button class="button" type="button" data-add-finance>Adicionar</button></div>${table(["Conta","Tipo","Conta PGC","Saldo demonstrativo","Estado","Ação"],rows,"Ainda não existem contas financeiras.")}`;
+      };
+      function money(value) {
+        return new Intl.NumberFormat("pt-AO",{style:"currency",currency:"AOA",maximumFractionDigits:0}).format(Number(value) || 0);
+      }
+      function renderSection(id, variantIndex) {
+        const area = areas.find((item) => item.id === id) || areas[0];
+        const context = contextById[id];
+        const content = sectionFields(id);
+        const title = `<button class="back-link" type="button" data-section="overview">← Visão geral das configurações</button><div class="section-heading"><div><div class="eyebrow">${area.group}</div><h2>${area.title}</h2><p>${area.description}</p></div>${variantIndex === 2 ? `<span class="status">Configuração local</span>` : ""}</div>`;
+        const form = `<form class="panel form-panel" data-settings-form><div class="panel-head"><div><h2>${area.title}</h2><p>${context[1]}</p></div>${variantIndex !== 4 ? `<span class="status">Demonstração</span>` : ""}</div>${content}<div class="settings-actions"><span class="save-feedback" aria-live="polite" data-feedback></span><span class="action-group"><button class="button" type="button" data-reset>Restaurar</button><button class="button button-primary" type="submit">${icon("settings")} Guardar alterações</button></span></div></form>`;
+        return `${title}${form}`;
+      }
+      function renderOverview() {
+        const rows = areas.map((area) => `<button class="overview-row" type="button" data-section="${area.id}"><span class="area-icon">${icon(area.icon)}</span><span><strong>${area.title}</strong><small>${area.description}</small></span><span aria-hidden="true">›</span></button>`).join("");
+        return `<section class="panel overview-panel"><div class="panel-head"><div><h2>Visão geral das configurações</h2><p>Escolha uma área para consultar ou editar.</p></div><span class="status">7 áreas</span></div><div class="overview-facts"><div class="fact"><span>Exercício ativo</span><strong>${escapeHtml(draft.accounting.fiscalYear)}</strong></div><div class="fact"><span>Contas financeiras</span><strong>${draft.finance.filter((item) => item.active).length} ativas</strong></div><div class="fact"><span>Idioma</span><strong>${escapeHtml(draft.preferences.language)}</strong></div></div><div class="overview-rows">${rows}</div><div class="callout"><span>${icon("settings")}</span><span>Dados demonstrativos. As alterações guardadas neste protótipo ficam no armazenamento local deste navegador.</span></div></section>`;
+      }
+      function updateRenderedContents() {
+        document.getElementById("navOne").innerHTML = renderNav();
+        document.getElementById("navFour").innerHTML = renderNav();
+        document.getElementById("navFive").innerHTML = renderNav("task");
+        document.getElementById("areaTiles").innerHTML = renderAreaGroups();
+        document.getElementById("tabsThree").innerHTML = areas.map((area) => `<button type="button" data-section="${area.id}" class="${selectedId === area.id ? "active" : ""}"${selectedId === area.id ? ' aria-current="page"' : ""}>${area.title}</button>`).join("");
+        const activeContent = (variantIndex) => selectedId ? renderSection(selectedId,variantIndex) : renderOverview();
+        document.getElementById("editorOne").innerHTML = activeContent(0);
+        document.getElementById("editorTwo").innerHTML = activeContent(1);
+        document.getElementById("editorThree").innerHTML = activeContent(2);
+        document.getElementById("editorFour").innerHTML = activeContent(3);
+        document.getElementById("editorFive").innerHTML = activeContent(4);
+        document.getElementById("contextTitle").textContent = selectedId ? contextById[selectedId][0] : "Resumo da empresa";
+        document.getElementById("contextDesc").textContent = selectedId ? contextById[selectedId][1] : "Definições gerais do espaço.";
+        document.getElementById("contextRows").innerHTML = `<div class="context-item"><span>Empresa</span><strong>${escapeHtml(draft.company.name)}</strong></div><div class="context-item"><span>Exercício</span><strong>${escapeHtml(draft.accounting.fiscalYear)}</strong></div><div class="context-item"><span>Idioma</span><strong>${escapeHtml(draft.preferences.language)}</strong></div>`;
+        document.getElementById("directoryTitle").textContent = selectedId ? areas.find((area) => area.id === selectedId).title : "Visão geral";
+        document.getElementById("companyHero").textContent = draft.company.name || "A sua empresa";
+        document.getElementById("yearFact").textContent = draft.accounting.fiscalYear || "—";
+        applySearch(document.getElementById("globalSearch").value);
+      }
+      function applySearch(query) {
+        const normalized = query.trim().toLocaleLowerCase("pt-AO");
+        document.querySelectorAll(".settings-group").forEach((group) => {
+          let visibleCount = 0;
+          group.querySelectorAll(".area-link,.task-link").forEach((button) => {
+            const area = areas.find((item) => item.id === button.dataset.section);
+            const show = !normalized || `${area.title} ${area.description} ${area.group}`.toLocaleLowerCase("pt-AO").includes(normalized);
+            button.hidden = !show;
+            if (show) visibleCount++;
+          });
+          const heading = group.querySelector("h3");
+          if (heading) heading.hidden = Boolean(normalized) && visibleCount === 0;
+          group.hidden = Boolean(normalized) && visibleCount === 0;
+        });
+        document.querySelectorAll(".v2-area-link,.v3-tabs button,.overview-row").forEach((button) => {
+          const area = areas.find((item) => item.id === button.dataset.section);
+          button.hidden = Boolean(normalized) && !`${area.title} ${area.description} ${area.group}`.toLocaleLowerCase("pt-AO").includes(normalized);
+        });
+      }
+      function showVariant(index) {
+        currentVariant = (index + variants.length) % variants.length;
+        document.querySelectorAll(".variant").forEach((node, i) => node.classList.toggle("active", i === currentVariant));
+        document.querySelectorAll(".dot").forEach((node, i) => node.classList.toggle("active", i === currentVariant));
+        document.getElementById("variantTitle").textContent = variants[currentVariant][0];
+        document.getElementById("variantDescription").textContent = variants[currentVariant][1];
+        document.getElementById("next").innerHTML = currentVariant === variants.length - 1 ? 'Primeira proposta <span aria-hidden="true">↺</span>' : 'Seguinte <span aria-hidden="true">→</span>';
+        window.scrollTo({ top:0, behavior:"smooth" });
+      }
+      function refresh() { updateRenderedContents(); }
+      function setPath(path, value) {
+        const [group, key] = path.split(".");
+        if (!draft[group] || !(key in draft[group])) return;
+        draft[group][key] = value;
+        if (group === "company" && key === "name") {
+          document.getElementById("companyHero").textContent = value || "A sua empresa";
+          document.querySelectorAll("#contextRows .context-item:nth-child(1) strong").forEach((node) => node.textContent = value || "A sua empresa");
+        }
+        if (group === "accounting" && key === "fiscalYear") {
+          document.getElementById("yearFact").textContent = value || "—";
+          document.querySelectorAll("#contextRows .context-item:nth-child(2) strong").forEach((node) => node.textContent = value || "—");
+        }
+        if (group === "preferences" && key === "language") {
+          document.querySelectorAll("#contextRows .context-item:nth-child(3) strong").forEach((node) => node.textContent = value);
+        }
+      }
+      function resetCurrent() {
+        if (!selectedId) {
+          draft = deepCopy(savedState);
+          refresh();
+          markPending();
+          toast("Alterações não guardadas restauradas.");
+          return;
+        }
+        const area = areas.find((item) => item.id === selectedId);
+        const key = ({ empresa:"company", exercicios:"accounting", "equipa-acessos":"accountants", "plano-de-contas":"accounts", diarios:"diaries", "contas-financeiras":"finance", preferencias:"preferences" })[area.id];
+        draft[key] = deepCopy(savedState[key]);
+        refresh();
+        markPending();
+        toast("Alterações não guardadas restauradas.");
+      }
+      function saveForm(form) {
+        if (!form.reportValidity()) return;
+        const company = draft.company;
+        if (!company.name.trim() || !company.nif.trim()) {
+          feedback(form, "Indique o nome e o NIF da empresa.", true);
+          return;
+        }
+        const accounting = draft.accounting;
+        if (!/^\d{4}$/.test(accounting.fiscalYear) || accounting.exerciseStart > accounting.exerciseEnd) {
+          feedback(form, "Verifique o ano e as datas do exercício.", true);
+          return;
+        }
+        const startMonth = accounting.exerciseStart.slice(0,7);
+        const endMonth = accounting.exerciseEnd.slice(0,7);
+        if (accounting.closedPeriods.some((period) => period < startMonth || period > endMonth)) {
+          feedback(form, "Os meses encerrados devem estar dentro do exercício configurado.", true);
+          return;
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+          savedState = deepCopy(draft);
+          feedback(form, "Alterações guardadas neste navegador.", false, true);
+          markPending();
+        } catch (error) {
+          console.error("Não foi possível guardar as definições.", error);
+          feedback(form, "Não foi possível guardar neste navegador.", true);
+        }
+      }
+      function feedback(form, message, isError, success = false) {
+        const node = form.querySelector("[data-feedback]");
+        if (node) {
+          node.textContent = message;
+          node.className = `save-feedback${isError ? " error" : success ? " success" : ""}`;
+        }
+        if (isError) toast(message,true);
+      }
+      function addToDraft(key, item) {
+        draft[key].push(item);
+        refresh();
+        markPending();
+        toast("Item adicionado. Guarde as alterações para as manter.");
+      }
+      function markPending() {
+        const changed = JSON.stringify(draft) !== JSON.stringify(savedState);
+        document.querySelectorAll(".v3-toolbar > .status,.v5-banner > .status").forEach((status) => status.textContent = changed ? "Alterações por guardar" : "Alterações guardadas");
+      }
+      function readInlineValues(container, requiredFields) {
+        const actualInputs = container.querySelectorAll("[name]");
+        const result = {};
+        actualInputs.forEach((input) => { result[input.name] = input.value.trim(); });
+        const missing = requiredFields.some((name) => !result[name]);
+        if (missing) {
+          toast("Preencha os campos obrigatórios antes de continuar.",true);
+          const firstEmpty = Array.from(actualInputs).find((input) => requiredFields.includes(input.name) && !input.value.trim());
+          if (firstEmpty) firstEmpty.focus();
+          return null;
+        }
+        return result;
+      }
+      document.getElementById("next").addEventListener("click", () => showVariant(currentVariant + 1));
+      document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => showVariant(Number(button.dataset.go))));
+      document.getElementById("globalSearch").addEventListener("input", (event) => {
+        applySearch(event.target.value);
+        document.querySelectorAll(".area-search").forEach((input) => { if (input !== document.activeElement) input.value = event.target.value; });
+      });
+      document.addEventListener("input", (event) => {
+        if (event.target.matches(".area-search")) {
+          document.getElementById("globalSearch").value = event.target.value;
+          applySearch(event.target.value);
+        }
+        if (event.target.matches("[data-setting]") && event.target.type !== "checkbox") {
+          setPath(event.target.dataset.setting,event.target.value);
+          markPending();
+        }
+      });
+      document.addEventListener("change", (event) => {
+        if (event.target.matches("[data-setting][type=checkbox]")) setPath(event.target.dataset.setting,event.target.checked);
+        if (event.target.matches("[data-setting]")) markPending();
+      });
+      document.addEventListener("click", (event) => {
+        const sectionButton = event.target.closest("[data-section]");
+        if (sectionButton) {
+          const next = sectionButton.dataset.section;
+          selectedId = next === "overview" ? null : next;
+          refresh();
+          return;
+        }
+        const reset = event.target.closest("[data-reset]");
+        if (reset) { resetCurrent(); return; }
+        const addPeriod = event.target.closest("[data-add-period]");
+        if (addPeriod) {
+          const input = addPeriod.closest(".variant").querySelector("#periodInput");
+          if (!input.value) { toast("Escolha o mês que pretende encerrar.",true); return; }
+          if (draft.accounting.closedPeriods.includes(input.value)) { toast("Este período já está na lista.",true); return; }
+          const month = input.value;
+          if (month < draft.accounting.exerciseStart.slice(0,7) || month > draft.accounting.exerciseEnd.slice(0,7)) { toast("O período deve estar dentro do exercício configurado.",true); return; }
+          draft.accounting.closedPeriods.push(month);
+          refresh();
+          markPending();
+          toast("Período adicionado. Guarde as alterações para as manter.");
+          return;
+        }
+        const removePeriod = event.target.closest("[data-remove-period]");
+        if (removePeriod) {
+          draft.accounting.closedPeriods = draft.accounting.closedPeriods.filter((period) => period !== removePeriod.dataset.removePeriod);
+          markPending();
+          refresh(); return;
+        }
+        const addMember = event.target.closest("[data-add-member]");
+        if (addMember) {
+          const container = addMember.closest(".variant").querySelector("#inviteForm");
+          const values = readInlineValues(container,["name","email"]);
+          if (!values) return;
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) { toast("Indique um endereço de e-mail válido.",true); return; }
+          if (draft.accountants.some((member) => member.email.toLowerCase() === values.email.toLowerCase())) { toast("Este e-mail já faz parte da equipa.",true); return; }
+          addToDraft("accountants",{ id:`member-${Date.now()}`, name:values.name, email:values.email, role:"Contabilista", active:true });
+          return;
+        }
+        const addAccount = event.target.closest("[data-add-account]");
+        if (addAccount) {
+          const container = addAccount.closest(".variant").querySelector("#accountForm");
+          const values = readInlineValues(container,["code","name"]);
+          if (!values) return;
+          if (draft.accounts.some((account) => account.code === values.code)) { toast("Este código de conta já existe.",true); return; }
+          const nature = container.querySelector("[name=nature]").value;
+          addToDraft("accounts",{ code:values.code, name:values.name, className:values.code.split(".")[0], nature, active:true });
+          return;
+        }
+        const addDiary = event.target.closest("[data-add-diary]");
+        if (addDiary) {
+          const container = addDiary.closest(".variant").querySelector("#diaryForm");
+          const values = readInlineValues(container,["code","name"]);
+          if (!values) return;
+          const code = values.code.toUpperCase();
+          if (draft.diaries.some((diary) => diary.code === code)) { toast("Este código de diário já existe.",true); return; }
+          const type = container.querySelector("[name=type]").value;
+          addToDraft("diaries",{ code, name:values.name, type, active:true });
+          return;
+        }
+        const addFinance = event.target.closest("[data-add-finance]");
+        if (addFinance) {
+          const container = addFinance.closest(".variant").querySelector("#financeForm");
+          const values = readInlineValues(container,["name","code"]);
+          if (!values) return;
+          const kind = container.querySelector("[name=kind]").value;
+          addToDraft("finance",{ id:`finance-${Date.now()}`, name:values.name, kind, institution:values.institution || "—", code:values.code, balance:"0", active:true });
+          return;
+        }
+        const toggles = [
+          ["data-member-toggle","accountants","id"],["data-account-toggle","accounts","code"],
+          ["data-diary-toggle","diaries","code"],["data-finance-toggle","finance","id"]
+        ];
+        for (const [attribute, collection, key] of toggles) {
+          const button = event.target.closest(`[${attribute}]`);
+          if (!button) continue;
+          const item = draft[collection].find((entry) => entry[key] === button.getAttribute(attribute));
+          if (item) item.active = !item.active;
+          refresh(); markPending(); toast("Estado atualizado. Guarde as alterações para as manter."); return;
+        }
+        const removeMember = event.target.closest("[data-member-remove]");
+        if (removeMember) {
+          draft.accountants = draft.accountants.filter((member) => member.id !== removeMember.dataset.memberRemove);
+          refresh(); markPending(); toast("Membro removido do rascunho."); return;
+        }
+        const toastButton = event.target.closest("[data-toast]");
+        if (toastButton) toast(toastButton.dataset.toast);
+      });
+      document.addEventListener("submit", (event) => {
+        const form = event.target;
+        if (form.matches("[data-settings-form]")) {
+          event.preventDefault();
+          saveForm(form);
+        }
+      });
+      document.addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          document.getElementById("globalSearch").focus();
+        }
+      });
+      function applyVariantFromUrl() {
+        const value = Number(new URLSearchParams(location.search).get("variant"));
+        if (Number.isInteger(value) && value >= 1 && value <= 5) showVariant(value - 1);
+      }
+      refresh();
+      applyVariantFromUrl();
+    })();
+  </script>
+</body>
+</html>

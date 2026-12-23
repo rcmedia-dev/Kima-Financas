@@ -919,6 +919,7 @@ function Header({ page, companyName, query, user, journalEntries, movements, due
   return (
     <header className="topbar">
       <div className="breadcrumbs">
+        <span className="breadcrumb-company-mark" aria-hidden="true">k</span>
         <span className="breadcrumb-company">{companyName}</span>
         <span className="breadcrumb-legacy-company">Empresa</span>
         <span className="crumb-slash">/</span>
@@ -949,7 +950,7 @@ function Header({ page, companyName, query, user, journalEntries, movements, due
                 ×
               </button>
             ) : (
-              <kbd>⌘ K</kbd>
+              <kbd>Ctrl K</kbd>
             )}
           </label>
           {searchOpen && term.length > 0 && (
@@ -1082,6 +1083,28 @@ function Header({ page, companyName, query, user, journalEntries, movements, due
 
 function SectionTitle({ eyebrow, title, description, children }: { eyebrow: string; title: string; description: string; children?: React.ReactNode }) {
   return <div className="section-title"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div><div className="title-actions">{children}</div></div>;
+}
+
+type AccountingEmptyAction = { label: string; onClick: () => void; primary?: boolean };
+
+function AccountingEmptyState({ icon, title, description, action, secondaryAction, compact = false }: {
+  icon: IconName;
+  title: string;
+  description: string;
+  action?: AccountingEmptyAction;
+  secondaryAction?: AccountingEmptyAction;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`accounting-empty-state${compact ? " is-compact" : ""}`} role="status">
+      <span className="accounting-empty-mark"><Icon name={icon} size={17} /></span>
+      <div className="accounting-empty-copy"><strong>{title}</strong><p>{description}</p></div>
+      {(action || secondaryAction) && <div className="accounting-empty-actions">
+        {action && <button type="button" className={`button button-small ${action.primary ? "button-primary" : "button-outline"}`} onClick={action.onClick}>{action.label}</button>}
+        {secondaryAction && <button type="button" className={`button button-small ${secondaryAction.primary ? "button-primary" : "button-outline"}`} onClick={secondaryAction.onClick}>{secondaryAction.label}</button>}
+      </div>}
+    </div>
+  );
 }
 
 function PageBackLink({ label, onClick }: { label: string; onClick: () => void }) {
@@ -1872,13 +1895,13 @@ function JournalConfigModal({ diaries, diary, onClose, onSave }: { diaries: Acco
   );
 }
 
-function JournalEntryModal({ userId, teamId, entries, diaries, draft, accounting, onClose, onSave }: { userId: string; teamId?: string; entries: JournalEntry[]; diaries: AccountingJournal[]; draft: DraftJournalEntry | null; accounting: AppSettings["accounting"]; onClose: () => void; onSave: (entry: JournalEntryPayload, draftId?: string) => string | null }) {
+function JournalEntryModal({ userId, teamId, entries, diaries, draft, initialDate, accounting, onClose, onSave }: { userId: string; teamId?: string; entries: JournalEntry[]; diaries: AccountingJournal[]; draft: DraftJournalEntry | null; initialDate?: string; accounting: AppSettings["accounting"]; onClose: () => void; onSave: (entry: JournalEntryPayload, draftId?: string) => string | null }) {
   useEscapeKey(onClose);
   const journalAccounts = useContext(LedgerAccountsContext);
   const currentDate = getLocalDateString();
   const openPeriodStart = accounting.exerciseStart;
   const openPeriodEnd = accounting.exerciseEnd;
-  const [date, setDate] = useState(draft?.date || currentDate);
+  const [date, setDate] = useState(draft?.date || initialDate || currentDate);
   const [description, setDescription] = useState(draft?.description ?? "");
   const [journalId, setJournalId] = useState(draft?.journalId ?? diaries.find((journal) => journal.active && journal.manualAllowed)?.id ?? "");
   const [sourceDocument, setSourceDocument] = useState(draft?.sourceDocument ?? "");
@@ -2166,7 +2189,7 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
         <span className="journal-management-count"><strong>{diaries.filter((diary) => diary.active).length} ativos</strong> · {diaries.length} configurados</span>
         <label className="account-search"><Icon name="search" size={16} /><input placeholder="Pesquisar diário..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       </div>
-      <div className="table-scroll">
+      <div className={`table-scroll${filteredDiaries.length === 0 ? " accounting-empty-table" : ""}`}>
         <table className="data-table journal-management-table">
           <thead><tr><th>CÓDIGO / DIÁRIO</th><th>TIPO</th><th>CONTA PREDEFINIDA</th><th>NUMERAÇÃO</th><th>MOVIMENTOS</th><th>ESTADO</th><th>AÇÕES</th></tr></thead>
           <tbody>{filteredDiaries.map((diary) => {
@@ -2191,7 +2214,9 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
             </tr>;
           })}</tbody>
         </table>
-        {filteredDiaries.length === 0 && <div className="list-empty-state"><span>Nenhum diário corresponde à pesquisa.</span><button className="text-button" type="button" onClick={() => setSearch("")}>Limpar pesquisa</button></div>}
+        {filteredDiaries.length === 0 && (diaries.length === 0
+          ? <AccountingEmptyState compact icon="book" title="Ainda não há diários configurados" description="Crie um diário para organizar os lançamentos contabilísticos." action={{ label: "Criar primeiro diário", onClick: openNewDiary, primary: true }} />
+          : <AccountingEmptyState compact icon="search" title="Nenhum diário encontrado" description="Altere o termo de pesquisa ou limpe-o para voltar a ver os diários." action={{ label: "Limpar pesquisa", onClick: () => setSearch("") }} />)}
       </div>
       <div className="account-footnote">Os diários pertencem à empresa e não podem ser eliminados; desative os que deixarem de ser utilizados. Os lançamentos históricos mantêm os dados originais.</div>
     </section>
@@ -2204,7 +2229,7 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
         <span><strong>{diaryEntries.length}</strong> {diaryEntries.length === 1 ? "lançamento" : "lançamentos"}</span>
         <span>{selectedDiary.type} · {selectedDiary.active ? "Ativo" : "Inativo"}</span>
       </div>
-      {diaryEntries.length === 0 ? <div className="list-empty-state journal-content-empty"><span>Este diário ainda não tem lançamentos.</span><small>Os lançamentos associados a este diário aparecerão aqui.</small></div> : <div className="journal-content-entries">
+      {diaryEntries.length === 0 ? <AccountingEmptyState compact icon="receipt" title="Sem lançamentos neste diário" description="Os movimentos associados a este diário aparecerão aqui." /> : <div className="journal-content-entries">
         {diaryEntries.map((entry) => {
           const debitTotal = entry.lines.reduce((total, line) => total + lineAmount(line.debit), 0);
           const creditTotal = entry.lines.reduce((total, line) => total + lineAmount(line.credit), 0);
@@ -2241,24 +2266,60 @@ function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { d
   </>;
 }
 
+const accountingViewCopy: Record<AccountingView, { context: string; title: string; description: string }> = {
+  overview: { context: "PGC Angola", title: "Contabilidade", description: "Uma vista diária para lançar, consultar e confirmar que os movimentos estão equilibrados." },
+  daybook: { context: "Diário contabilístico", title: "O dia, em ordem", description: "Segue os movimentos por data e consulta cada registo sem perder o contexto do diário." },
+  accounts: { context: "PGC Angola · plano de contas", title: "Navegador PGC", description: "Encontra uma classe, acompanha os saldos e percebe onde cada movimento se regista." },
+  review: { context: "Acompanhamento do exercício", title: "Revisão do exercício", description: "Confere o que já está registado e o que convém rever antes do fecho." },
+  journals: { context: "Configuração contabilística", title: "Gestão de diários", description: "Configura os diários e as regras usadas nos lançamentos contabilísticos." },
+  "trial-balance": { context: "Consulta contabilística", title: "Balancete de verificação", description: "Débitos, créditos e saldos por conta num mapa único, pronto para conferir." },
+};
+
 function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, view, onViewChange, onSaveJournal, onReverseJournal, onSaveDiary, onToggleDiary }: { userId: string; teamId?: string; journalEntries: JournalEntry[]; diaries: AccountingJournal[]; accounting: AppSettings["accounting"]; view: AccountingView; onViewChange: (view: AccountingView) => void; onSaveJournal: (entry: JournalEntryPayload, draftId?: string) => string | null; onReverseJournal: (entryId: string) => string | null; onSaveDiary: (journal: AccountingJournalPayload, diaryId?: string) => void; onToggleDiary: (diaryId: string) => void }) {
   const journalAccounts = useContext(LedgerAccountsContext);
-  const [expandedClasses, setExpandedClasses] = useState<Set<string>>(new Set());
+  const historyToggleRef = useRef<HTMLButtonElement>(null);
   const [accountSearch, setAccountSearch] = useState("");
   const [journalSearch, setJournalSearch] = useState("");
   const [journalStatusFilter, setJournalStatusFilter] = useState<"Todos" | "Rascunho" | "Contabilizado">("Todos");
+  const [journalHistoryPage, setJournalHistoryPage] = useState(1);
+  const [journalHistoryPageSize, setJournalHistoryPageSize] = useState(20);
+  const [daybookDate, setDaybookDate] = useState(() => journalEntries.reduce((latest, entry) => entry.status === "Contabilizado" && entry.date > latest ? entry.date : latest, "") || getLocalDateString());
+  const [daybookJournalFilter, setDaybookJournalFilter] = useState("Todos");
+  const [daybookStatusFilter, setDaybookStatusFilter] = useState<"Todos" | "Rascunho" | "Contabilizado">("Todos");
+  const [selectedDaybookEntryId, setSelectedDaybookEntryId] = useState<string | null>(null);
+  const [selectedClassCode, setSelectedClassCode] = useState("4");
+  const [trialClassFilter, setTrialClassFilter] = useState("Todas");
+  const [trialSearch, setTrialSearch] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDraft, setEditingDraft] = useState<DraftJournalEntry | null>(null);
+  const [newEntryInitialDate, setNewEntryInitialDate] = useState<string>();
   const [entryToReverse, setEntryToReverse] = useState<PostedJournalEntry | null>(null);
   const [reverseError, setReverseError] = useState("");
   const normalizedSearch = normalizeSearchText(accountSearch.trim());
   const normalizedJournalSearch = normalizeSearchText(journalSearch.trim());
+  const normalizedTrialSearch = normalizeSearchText(trialSearch.trim());
   const postedEntries = journalEntries.filter((entry): entry is PostedJournalEntry => entry.status === "Contabilizado");
+  const exerciseEntries = journalEntries.filter((entry) => entry.date >= accounting.exerciseStart && entry.date <= accounting.exerciseEnd);
+  const exercisePostedEntries = exerciseEntries.filter((entry): entry is PostedJournalEntry => entry.status === "Contabilizado");
+  const exerciseDraftEntries = exerciseEntries.filter((entry): entry is DraftJournalEntry => entry.status === "Rascunho");
+  const exerciseDebits = exercisePostedEntries.reduce((total, entry) => total + entry.lines.reduce((sum, line) => sum + line.debit, 0), 0);
+  const exerciseCredits = exercisePostedEntries.reduce((total, entry) => total + entry.lines.reduce((sum, line) => sum + line.credit, 0), 0);
+  const exerciseBalanced = Math.round(exerciseDebits * 100) === Math.round(exerciseCredits * 100);
+  const exerciseFinanceEntries = exercisePostedEntries.filter((entry) => entry.financeOrigin);
+  const exerciseFinanceEntriesWithoutReference = exerciseFinanceEntries.filter((entry) => !entry.sourceDocument.trim());
   const visibleJournalEntries = [...journalEntries]
     .filter((entry) => (journalStatusFilter === "Todos" || entry.status === journalStatusFilter)
       && normalizeSearchText(`${entry.documentNumber} ${entry.date} ${entry.description} ${entry.journal} ${entry.sourceDocument ?? ""}`).includes(normalizedJournalSearch))
     .sort((left, right) => right.date.localeCompare(left.date));
+  const journalHistoryPageCount = Math.max(1, Math.ceil(visibleJournalEntries.length / journalHistoryPageSize));
+  const displayedJournalHistoryPage = Math.min(journalHistoryPage, journalHistoryPageCount);
+  const journalHistoryPageStart = visibleJournalEntries.length === 0 ? 0 : (displayedJournalHistoryPage - 1) * journalHistoryPageSize + 1;
+  const journalHistoryPageEnd = Math.min(displayedJournalHistoryPage * journalHistoryPageSize, visibleJournalEntries.length);
+  const pageJournalEntries = visibleJournalEntries.slice(
+    (displayedJournalHistoryPage - 1) * journalHistoryPageSize,
+    displayedJournalHistoryPage * journalHistoryPageSize,
+  );
   const accountBalances = useMemo(() => {
     const balances = new Map(journalAccounts.map((account) => [account.code, { debit: 0, credit: 0 }]));
     for (const entry of journalEntries) {
@@ -2273,14 +2334,50 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, v
     }
     return balances;
   }, [journalAccounts, journalEntries]);
-  const trialRows = journalAccounts.filter((account) => account.active && account.postingAllowed).map((account) => {
-    const balance = accountBalances.get(account.code) ?? { debit: 0, credit: 0 };
+  const exerciseAccountBalances = useMemo(() => {
+    const balances = new Map(journalAccounts.map((account) => [account.code, { debit: 0, credit: 0 }]));
+    for (const entry of journalEntries) {
+      if (entry.status !== "Contabilizado" || entry.date < accounting.exerciseStart || entry.date > accounting.exerciseEnd) continue;
+      for (const line of entry.lines) {
+        const balance = balances.get(line.accountCode);
+        if (balance) {
+          balance.debit += line.debit;
+          balance.credit += line.credit;
+        }
+      }
+    }
+    return balances;
+  }, [journalAccounts, journalEntries, accounting.exerciseStart, accounting.exerciseEnd]);
+  const trialRows = journalAccounts.map((account) => {
+    const balance = exerciseAccountBalances.get(account.code) ?? { debit: 0, credit: 0 };
     const net = balance.debit - balance.credit;
     return { ...account, ...balance, debitBalance: Math.max(net, 0), creditBalance: Math.max(-net, 0) };
   }).filter((account) => account.debit > 0 || account.credit > 0);
+  const visibleTrialRows = trialRows.filter((account) => (trialClassFilter === "Todas" || account.classCode === trialClassFilter)
+    && normalizeSearchText(`${account.code} ${account.name}`).includes(normalizedTrialSearch));
+  const visibleTrialTotals = visibleTrialRows.reduce((totals, account) => ({
+    debit: totals.debit + account.debit,
+    credit: totals.credit + account.credit,
+    debitBalance: totals.debitBalance + account.debitBalance,
+    creditBalance: totals.creditBalance + account.creditBalance,
+  }), { debit: 0, credit: 0, debitBalance: 0, creditBalance: 0 });
+  const daybookEntries = journalEntries.filter((entry) => entry.date === daybookDate
+    && (daybookJournalFilter === "Todos" || entry.journalId === daybookJournalFilter)
+    && (daybookStatusFilter === "Todos" || entry.status === daybookStatusFilter))
+    .sort((left, right) => left.entryNumber - right.entryNumber || left.journalCode.localeCompare(right.journalCode));
+  const selectedDaybookEntry = daybookEntries.find((entry) => entry.id === selectedDaybookEntryId) ?? null;
   const totalDebits = postedEntries.reduce((total, entry) => total + entry.lines.reduce((sum, line) => sum + line.debit, 0), 0);
   const totalCredits = postedEntries.reduce((total, entry) => total + entry.lines.reduce((sum, line) => sum + line.credit, 0), 0);
   const journalsBalanced = Math.round(totalDebits * 100) === Math.round(totalCredits * 100);
+  const recentEntries = [...postedEntries].sort((left, right) => right.date.localeCompare(left.date)).slice(0, 5);
+  const recentDiaries = diaries.filter((diary) => diary.active).map((diary) => {
+    const entries = postedEntries.filter((entry) => entry.journalId === diary.id);
+    return {
+      ...diary,
+      entryCount: entries.length,
+      lastEntryDate: entries.reduce((latest, entry) => entry.date > latest ? entry.date : latest, ""),
+    };
+  }).sort((left, right) => right.lastEntryDate.localeCompare(left.lastEntryDate)).slice(0, 3);
   const classRows = accountClasses.map((accountClass) => {
     const children = journalAccounts.filter((account) => account.classCode === accountClass.code && account.active);
     const debit = children.reduce((total, account) => total + (accountBalances.get(account.code)?.debit ?? 0), 0);
@@ -2291,21 +2388,21 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, v
     const classMatches = normalizeSearchText(`${accountClass.code} ${accountClass.name}`).includes(normalizedSearch);
     return !normalizedSearch || classMatches || accountClass.children.some((account) => normalizeSearchText(`${account.code} ${account.name}`).includes(normalizedSearch));
   });
-  const toggleClass = (code: string) => setExpandedClasses((current) => {
-    const next = new Set(current);
-    if (next.has(code)) next.delete(code);
-    else next.add(code);
-    return next;
-  });
-  const openNewEntry = () => {
+  const selectedClass = classRows.find((accountClass) => accountClass.code === selectedClassCode) ?? classRows[0] ?? null;
+  const selectedClassAccounts = selectedClass?.children.filter((account) => !normalizedSearch
+    || normalizeSearchText(`${selectedClass.code} ${selectedClass.name}`).includes(normalizedSearch)
+    || normalizeSearchText(`${account.code} ${account.name}`).includes(normalizedSearch)) ?? [];
+  const openNewEntry = (initialDate?: string) => {
     setEditingDraft(null);
+    setNewEntryInitialDate(initialDate);
     setModalOpen(true);
   };
   const openDraft = (entry: DraftJournalEntry) => {
     setEditingDraft(entry);
+    setNewEntryInitialDate(undefined);
     setModalOpen(true);
   };
-  const changeView = (nextView: "accounts" | "trial-balance" | "journals") => {
+  const changeView = (nextView: AccountingView) => {
     setHistoryOpen(false);
     onViewChange(nextView);
   };
@@ -2316,69 +2413,266 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, v
     }
     setHistoryOpen(true);
   };
+  useEffect(() => {
+    if (historyOpen) historyToggleRef.current?.focus();
+  }, [historyOpen]);
   const formatDate = (date: string) => date ? date.split("-").reverse().join("/") : "—";
+  const formatLongDate = (date: string) => date ? new Date(`${date}T12:00:00`).toLocaleDateString("pt-AO", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "—";
   const formatNumber = (entry: JournalEntry) => entry.documentNumber;
+  const entryDebitTotal = (entry: JournalEntry) => entry.status === "Contabilizado"
+    ? entry.lines.reduce((total, line) => total + line.debit, 0)
+    : entry.lines.reduce((total, line) => total + (parseAmountInput(line.debit) ?? 0), 0);
+  const renderEntryLine = (id: string, accountCode: string, debit: number, credit: number) => {
+    const account = journalAccounts.find((item) => item.code === accountCode);
+    return <div className="accounting-entry-line" key={id}><span><strong>{accountCode}</strong><small>{account?.name ?? "Conta não disponível"}</small></span><span><small>Débito</small><strong>{currencyExact(debit)}</strong></span><span><small>Crédito</small><strong>{currencyExact(credit)}</strong></span></div>;
+  };
+  const moveDaybookDate = (offset: number) => {
+    const date = new Date(`${daybookDate}T12:00:00`);
+    date.setDate(date.getDate() + offset);
+    setDaybookDate(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`);
+    setSelectedDaybookEntryId(null);
+  };
+  const openDraftsInDaybook = () => {
+    const latestDraft = [...exerciseDraftEntries].sort((left, right) => right.date.localeCompare(left.date))[0];
+    if (latestDraft) setDaybookDate(latestDraft.date);
+    setDaybookStatusFilter("Rascunho");
+    setDaybookJournalFilter("Todos");
+    setSelectedDaybookEntryId(null);
+    changeView("daybook");
+  };
+  const exportTrialBalance = () => downloadReportCsv(
+    `kima-balancete-${accounting.fiscalYear}.csv`,
+    ["Código", "Conta", "Débitos (AOA)", "Créditos (AOA)", "Saldo devedor (AOA)", "Saldo credor (AOA)"],
+    visibleTrialRows.map((account) => [account.code, account.name, account.debit, account.credit, account.debitBalance, account.creditBalance]),
+  );
   const canReverseEntry = (entry: PostedJournalEntry) => {
     const journal = diaries.find((item) => item.id === entry.journalId);
     return !entry.financeOrigin && Boolean(journal?.active && journal.manualAllowed);
   };
+  const pageCopy = accountingViewCopy[view];
 
   return <>
     <div className="accounting-page-head">
-      <SectionTitle eyebrow="PGC ANGOLANO" title="Contabilidade" description="Plano Geral de Contabilidade, diários e consultas contabilísticas.">
-        <div className="accounting-page-actions">
-          <button className="button button-primary" onClick={openNewEntry}><Icon name="plus" size={17} /> Novo lançamento</button>
-          <button className="text-button accounting-history-link" type="button" aria-expanded={historyOpen} aria-controls="journal-history-panel" onClick={toggleHistory}><Icon name="receipt" size={14} /> {historyOpen ? "Fechar histórico" : "Ver histórico geral"}</button>
+      <div className="accounting-title-row">
+        <div className="accounting-title-copy">
+          <div className="accounting-context-line">
+            <span className="accounting-context-mark" aria-hidden="true"><Icon name="book" size={15} /></span>
+            <span className="accounting-context-name">{pageCopy.context}</span>
+            <span className="accounting-context-divider" aria-hidden="true" />
+            <span className="accounting-fiscal-year"><Icon name="calendar" size={13} />Exercício {accounting.fiscalYear}</span>
+          </div>
+          <h1 className="accounting-page-title" id="accounting-page-title">{pageCopy.title}</h1>
+          <p className="accounting-page-description">{pageCopy.description}</p>
         </div>
-      </SectionTitle>
+        <div className="accounting-page-actions">
+          <button ref={historyToggleRef} className="text-button accounting-history-link" type="button" aria-expanded={historyOpen} aria-controls="journal-history-panel" onClick={toggleHistory}><Icon name="receipt" size={16} /> {historyOpen ? "Fechar histórico" : "Ver histórico geral"}</button>
+          <button className="button button-primary" onClick={() => openNewEntry()}><Icon name="plus" size={17} /> Novo lançamento</button>
+        </div>
+      </div>
       <div className="accounting-toolbar">
         <div className="accounting-tabs" role="tablist" aria-label="Vistas da contabilidade">
+          <button type="button" role="tab" aria-selected={view === "overview"} onClick={() => changeView("overview")}><Icon name="grid" size={15} /> Visão geral</button>
+          <button type="button" role="tab" aria-selected={view === "daybook"} onClick={() => changeView("daybook")}><Icon name="receipt" size={15} /> Diário</button>
           <button type="button" role="tab" aria-selected={view === "accounts"} onClick={() => changeView("accounts")}><Icon name="book" size={15} /> Plano de contas</button>
-          <button type="button" role="tab" aria-selected={view === "journals"} onClick={() => changeView("journals")}><Icon name="receipt" size={15} /> Diários</button>
+          <button type="button" role="tab" aria-selected={view === "review"} onClick={() => changeView("review")}><Icon name="check" size={15} /> Revisão</button>
           <button type="button" role="tab" aria-selected={view === "trial-balance"} onClick={() => changeView("trial-balance")}><Icon name="chart" size={15} /> Balancete</button>
+          <button type="button" role="tab" aria-selected={view === "journals"} onClick={() => changeView("journals")}><Icon name="book" size={15} /> Gestão de diários</button>
         </div>
       </div>
     </div>
-    <div className={`accounting-workspace${historyOpen ? " history-open" : ""}`}>
-    {view === "journals" ? <JournalManagement diaries={diaries} entries={journalEntries} onSaveDiary={onSaveDiary} onToggleDiary={onToggleDiary} /> : view === "accounts" ? <section className="panel accounts-panel">
-      <div className="panel-heading"><div><h2>Plano de contas</h2><p>Expanda uma classe para consultar as contas analíticas</p></div><label className="account-search"><Icon name="search" size={16} /><input placeholder="Pesquisar por código ou nome..." value={accountSearch} onChange={(event) => setAccountSearch(event.target.value)} /></label></div>
-      <div className="account-tree-actions"><button className="text-button" onClick={() => setExpandedClasses(new Set(accountClasses.map((item) => item.code)))}>Expandir tudo</button><button className="text-button" onClick={() => setExpandedClasses(new Set())}>Recolher tudo</button></div>
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>CÓDIGO</th><th>DESIGNAÇÃO</th><th>NATUREZA</th><th className="amount-cell">SALDO ATUAL</th><th /></tr></thead><tbody>{classRows.map((accountClass) => {
-        const parentMatches = normalizeSearchText(`${accountClass.code} ${accountClass.name}`).includes(normalizedSearch);
-        const children = normalizedSearch && !parentMatches ? accountClass.children.filter((account) => normalizeSearchText(`${account.code} ${account.name}`).includes(normalizedSearch)) : accountClass.children;
-        const expanded = expandedClasses.has(accountClass.code) || Boolean(normalizedSearch && children.length);
-        return <Fragment key={accountClass.code}><tr className="account-class-row"><td><span className="account-code">{accountClass.code}</span></td><td><strong className="account-title">{accountClass.name}</strong></td><td><span className={`nature-pill ${accountClass.nature === "Credora" ? "nature-credit" : ""}`}>{accountClass.nature}</span></td><td className="amount-cell amount">{currency(accountClass.balance)}</td><td><button className={`row-more account-expand ${expanded ? "is-expanded" : ""}`} aria-label={`${expanded ? "Recolher" : "Expandir"} classe ${accountClass.code}`} aria-expanded={expanded} onClick={() => toggleClass(accountClass.code)}><Icon name="chevron" size={16} /></button></td></tr>{expanded && children.length === 0 && <tr className="account-child-row"><td colSpan={5}>Subcontas ainda não incluídas nesta base demonstrativa.</td></tr>}{expanded && children.map((account) => {
-          const balance = accountBalances.get(account.code) ?? { debit: 0, credit: 0 };
-          const net = balance.debit - balance.credit;
-          return <tr className="account-child-row" key={account.code}><td><span className="account-code">{account.code}</span></td><td><span className="account-child-name">{account.name}</span></td><td><span className={`nature-pill ${account.nature === "Credora" ? "nature-credit" : ""}`}>{account.nature}</span></td><td className="amount-cell amount">{currency(Math.abs(net))}</td><td /></tr>;
-        })}</Fragment>;
-      })}</tbody></table>{classRows.length === 0 && <div className="empty-report">Nenhuma conta corresponde à pesquisa.</div>}</div>
-      <div className="account-footnote">A estrutura das classes segue o PGC Angola (Decreto n.º 82/01); as subcontas desta demonstração são parciais e devem ser validadas por um contabilista. Os saldos consideram apenas lançamentos contabilizados.</div>
-    </section> : <section className="panel accounts-panel trial-balance-panel">
-      <div className="panel-heading"><div><h2>Balancete de verificação</h2><p>Saldos por conta analítica a partir dos lançamentos contabilizados</p></div><span className={`balanced-status ${journalsBalanced ? "" : "journal-unbalanced"}`}><Icon name="check" size={14} /> {journalsBalanced ? "Equilibrado" : "Diferença encontrada"}</span></div>
-      <div className="table-scroll"><table className="data-table trial-balance-table"><thead><tr><th>CÓDIGO</th><th>DESIGNAÇÃO</th><th className="amount-cell">DÉBITOS</th><th className="amount-cell">CRÉDITOS</th><th className="amount-cell">SALDO DEVEDOR</th><th className="amount-cell">SALDO CREDOR</th></tr></thead><tbody>{trialRows.map((account) => <tr key={account.code}><td><span className="account-code">{account.code}</span></td><td><strong className="account-title">{account.name}</strong></td><td className="amount-cell amount">{currencyExact(account.debit)}</td><td className="amount-cell amount">{currencyExact(account.credit)}</td><td className="amount-cell amount">{account.debitBalance ? currencyExact(account.debitBalance) : "—"}</td><td className="amount-cell amount">{account.creditBalance ? currencyExact(account.creditBalance) : "—"}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>Totais</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.debit, 0))}</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.credit, 0))}</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.debitBalance, 0))}</th><th className="amount-cell">{currencyExact(trialRows.reduce((total, account) => total + account.creditBalance, 0))}</th></tr></tfoot></table></div>
-      <div className="account-footnote">Os totais de débitos e créditos devem coincidir. Este balancete é demonstrativo e não constitui uma declaração contabilística oficial.</div>
+    <div className={`accounting-workspace${historyOpen ? " history-open" : ""}${view === "overview" ? " accounting-overview-workspace" : ""}${view === "daybook" || view === "review" ? " accounting-long-workspace" : ""}`}>
+    {view === "overview" ? <section className="panel accounting-overview-panel">
+      <div className="accounting-balance-banner">
+        <div className="accounting-balance-copy"><span className={`accounting-balance-icon${postedEntries.length === 0 ? " is-empty" : journalsBalanced ? "" : " is-unbalanced"}`}><Icon name={postedEntries.length === 0 ? "chart" : journalsBalanced ? "check" : "close"} size={16} /></span><span><strong>{postedEntries.length === 0 ? "Ainda não há lançamentos contabilizados" : journalsBalanced ? "Débitos e créditos coincidem" : "Foi encontrada uma diferença"}</strong><small>{postedEntries.length} lançamento{postedEntries.length === 1 ? "" : "s"} contabilizado{postedEntries.length === 1 ? "" : "s"}</small></span></div>
+        <div className="accounting-balance-amount"><small>Total de débitos = créditos</small><strong>{currency(totalDebits)}</strong></div>
+      </div>
+      <div className="accounting-overview-grid">
+        <section className="accounting-recent-section" aria-labelledby="accounting-recent-title">
+          <div className="panel-heading"><div><h2 id="accounting-recent-title">Movimentos recentes</h2><p>{recentEntries.length} lançamento{recentEntries.length === 1 ? "" : "s"} contabilizado{recentEntries.length === 1 ? "" : "s"}</p></div><button className="text-button" type="button" aria-expanded={historyOpen} aria-controls="journal-history-panel" onClick={toggleHistory}>Ver histórico completo</button></div>
+          <div className={`table-scroll accounting-recent-table-scroll${recentEntries.length === 0 ? " accounting-empty-table" : ""}`}><table className="data-table accounting-recent-table"><thead><tr><th>DATA</th><th>LANÇAMENTO</th><th>DIÁRIO</th><th className="amount-cell">DÉBITO</th><th className="amount-cell">CRÉDITO</th><th>ESTADO</th></tr></thead><tbody>{recentEntries.map((entry) => {
+            const debit = entry.lines.reduce((total, line) => total + line.debit, 0);
+            const credit = entry.lines.reduce((total, line) => total + line.credit, 0);
+            return <tr key={entry.id}><td>{formatDate(entry.date)}</td><td><strong className="account-title">{entry.description || "Sem descrição"}</strong><small className="journal-line-count">{formatNumber(entry)}{entry.sourceDocument ? ` · ${entry.sourceDocument}` : ""}</small></td><td>{entry.journal || "—"}</td><td className="amount-cell amount">{currency(debit)}</td><td className="amount-cell amount">{currency(credit)}</td><td>{entry.reversalOf ? <span className="draft-status">Estorno</span> : entry.reversedBy ? <span className="draft-status">Estornado</span> : <span className="category-status status-active"><i />Contabilizado</span>}</td></tr>;
+          })}</tbody></table>{recentEntries.length === 0 && <AccountingEmptyState compact icon="receipt" title="Ainda não há lançamentos" description="Crie o primeiro lançamento para começar a alimentar o diário e o balancete." action={{ label: "Criar primeiro lançamento", onClick: () => openNewEntry(), primary: true }} />}</div>
+          <p className="accounting-overview-note">Os lançamentos contabilizados são imutáveis. Para corrigir um registo, utilize o estorno.</p>
+        </section>
+        <aside className="accounting-overview-aside">
+          <section className="accounting-quick-panel">
+            <div className="panel-heading"><div><h2>Consultas</h2><p>Acesso rápido à estrutura contabilística</p></div></div>
+            <button type="button" className="accounting-quick-row" onClick={() => changeView("accounts")}><span>Plano de contas</span><strong>{accountClasses.length} classes</strong></button>
+            <button type="button" className="accounting-quick-row" onClick={() => changeView("journals")}><span>Diários ativos</span><strong>{diaries.filter((diary) => diary.active).length}</strong></button>
+            <button type="button" className="accounting-quick-row" onClick={() => changeView("trial-balance")}><span>Balancete</span><strong className={`accounting-quick-status${postedEntries.length === 0 ? " is-empty" : journalsBalanced ? "" : " is-unbalanced"}`}>{postedEntries.length === 0 ? "Sem movimentos" : journalsBalanced ? "Equilibrado" : "Verificar"}</strong></button>
+          </section>
+          <section className="accounting-quick-panel">
+            <div className="panel-heading"><div><h2>Diários recentes</h2><p>Atividade neste exercício</p></div><button className="text-button" type="button" onClick={() => changeView("journals")}>Ver diários</button></div>
+            {recentDiaries.map((diary) => <div className="accounting-diary-row" key={diary.id}><span><strong className="account-code">{diary.code}</strong><span>{diary.name}</span></span><strong>{diary.entryCount.toString().padStart(2, "0")}</strong></div>)}
+            {recentDiaries.length === 0 && <div className="accounting-overview-empty" role="status"><span className="accounting-overview-empty-mark"><Icon name="book" size={14} /></span><span>Não existem diários ativos.</span></div>}
+          </section>
+        </aside>
+      </div>
+    </section> : view === "daybook" ? <div className="accounting-daybook-grid">
+      <section className="panel accounting-timeline-panel">
+        <div className="panel-heading"><div><h2>{formatLongDate(daybookDate)}</h2><p>{daybookEntries.length} movimento{daybookEntries.length === 1 ? "" : "s"} neste dia</p></div><span className="accounting-daybook-count">{daybookEntries.length}</span></div>
+        <div className="accounting-daybook-controls">
+          <div className="accounting-date-switch"><button type="button" aria-label="Dia anterior" onClick={() => moveDaybookDate(-1)}>‹</button><FinanceDatePicker ariaLabel="Data do diário" value={daybookDate} onChange={(date) => { setDaybookDate(date); setSelectedDaybookEntryId(null); }} /><button type="button" aria-label="Dia seguinte" onClick={() => moveDaybookDate(1)}>›</button></div>
+          <div className="accounting-filter-select"><SearchableSelect value={daybookJournalFilter} onChange={(value) => { setDaybookJournalFilter(value); setSelectedDaybookEntryId(null); }} ariaLabel="Filtrar por diário" portalMenu options={[{ value: "Todos", label: "Todos os diários" }, ...diaries.map((diary) => ({ value: diary.id, label: `${diary.code} · ${diary.name}` }))]} /></div>
+          <div className="accounting-filter-select"><SearchableSelect value={daybookStatusFilter} onChange={(value) => { setDaybookStatusFilter(value as "Todos" | "Rascunho" | "Contabilizado"); setSelectedDaybookEntryId(null); }} ariaLabel="Filtrar por estado" portalMenu options={[{ value: "Todos", label: "Todos os estados" }, { value: "Contabilizado", label: "Contabilizados" }, { value: "Rascunho", label: "Rascunhos" }]} /></div>
+        </div>
+        <div className={`accounting-timeline-list${daybookEntries.length === 0 ? " has-empty" : ""}`}>
+          {daybookEntries.map((entry) => {
+            const debit = entryDebitTotal(entry);
+            return <button type="button" className={`accounting-timeline-entry${selectedDaybookEntryId === entry.id ? " is-selected" : ""}`} key={entry.id} aria-pressed={selectedDaybookEntryId === entry.id} onClick={() => setSelectedDaybookEntryId(entry.id)}>
+              <span className={`accounting-timeline-marker${entry.status === "Rascunho" ? " is-draft" : ""}`} />
+              <span className="accounting-timeline-copy"><strong>{entry.description || "Sem descrição"}</strong><small>{entry.journalCode} · {formatNumber(entry)}</small></span>
+              <span className="accounting-timeline-meta"><strong>{currency(debit)}</strong><small>{entry.status === "Rascunho" ? "Rascunho" : "Contabilizado"}</small></span>
+            </button>;
+          })}
+          {daybookEntries.length === 0 && <AccountingEmptyState
+            icon={journalEntries.length === 0 ? "receipt" : "calendar"}
+            title={journalEntries.length === 0 ? "O diário ainda não tem movimentos" : "Sem movimentos nesta data"}
+            description={journalEntries.length === 0 ? "Crie o primeiro lançamento. Os movimentos aparecerão aqui por data e diário." : "Consulte o histórico completo ou registe um lançamento nesta data."}
+            action={journalEntries.length === 0
+              ? { label: "Criar primeiro lançamento", onClick: () => openNewEntry(daybookDate), primary: true }
+              : { label: "Ver histórico geral", onClick: toggleHistory }}
+            secondaryAction={journalEntries.length > 0 ? { label: "Criar lançamento nesta data", onClick: () => openNewEntry(daybookDate), primary: true } : undefined}
+          />}
+        </div>
+      </section>
+      <section className="panel accounting-entry-detail">
+        {selectedDaybookEntry ? <>
+          <div className="accounting-entry-detail-head"><div><span>{selectedDaybookEntry.journalCode} · {formatNumber(selectedDaybookEntry)}</span><h2>{selectedDaybookEntry.description || "Sem descrição"}</h2><small>{selectedDaybookEntry.journal} · {formatDate(selectedDaybookEntry.date)}</small></div><span className={`accounting-entry-status${selectedDaybookEntry.status === "Rascunho" ? " is-draft" : ""}`}>{selectedDaybookEntry.status}</span></div>
+          <div className="accounting-entry-document"><span>Documento de origem</span><strong>{selectedDaybookEntry.sourceDocument || "Sem documento associado"}</strong></div>
+          <div className="accounting-entry-lines">
+            <h3>Linhas contabilísticas</h3>
+            {selectedDaybookEntry.status === "Contabilizado"
+              ? selectedDaybookEntry.lines.map((line) => renderEntryLine(line.id, line.accountCode, line.debit, line.credit))
+              : selectedDaybookEntry.lines.map((line) => renderEntryLine(line.id, line.accountCode, parseAmountInput(line.debit) ?? 0, parseAmountInput(line.credit) ?? 0))}
+          </div>
+          <div className="accounting-entry-detail-actions">
+            {selectedDaybookEntry.status === "Rascunho" ? <button className="button button-primary" type="button" onClick={() => openDraft(selectedDaybookEntry)}>Continuar rascunho</button> : selectedDaybookEntry.reversalOf || selectedDaybookEntry.reversedBy ? <span className="journal-action-note">Este lançamento já está associado a um estorno.</span> : canReverseEntry(selectedDaybookEntry) ? <button className="button button-outline" type="button" onClick={() => { setReverseError(""); setEntryToReverse(selectedDaybookEntry); }}>Estornar lançamento</button> : <span className="journal-action-note">{selectedDaybookEntry.financeOrigin ? "Reverta este movimento na Tesouraria para manter os saldos ligados." : "O diário está inativo ou não permite estornos."}</span>}
+          </div>
+        </> : <div className="accounting-entry-detail-empty"><span className="accounting-entry-detail-empty-mark"><Icon name="receipt" size={20} /></span><strong>Nenhum lançamento selecionado</strong><p>Escolha um movimento na lista para consultar as contas e os valores.</p></div>}
+      </section>
+    </div> : view === "review" ? <div className="accounting-review-view">
+      <section className="accounting-period-hero">
+        <div><small>EXERCÍCIO CONTABILÍSTICO</small><h2>{accounting.fiscalYear} · {formatDate(accounting.exerciseStart)} a {formatDate(accounting.exerciseEnd)}</h2><p>Período configurado para a empresa</p></div>
+        <div className="accounting-period-total"><span>Movimento contabilizado por lado</span><strong>{currency(exerciseDebits)}</strong><em className={exercisePostedEntries.length === 0 ? "is-empty" : exerciseBalanced ? "is-ok" : "is-attention"}>{exercisePostedEntries.length === 0 ? "Sem lançamentos contabilizados" : exerciseBalanced ? "Débitos = créditos" : "Diferença encontrada"}</em></div>
+      </section>
+      <div className="accounting-review-grid">
+        <section className="panel accounting-review-checks">
+          <div className="panel-heading"><div><h2>Pontos de revisão</h2><p>Verificações úteis para preparar o fecho</p></div><span className="accounting-review-count">4 verificações</span></div>
+          <div className="accounting-review-item">
+            <span className={`accounting-review-icon${exercisePostedEntries.length === 0 ? " is-empty" : exerciseBalanced ? " is-ok" : " is-attention"}`}><Icon name={exercisePostedEntries.length === 0 ? "chart" : exerciseBalanced ? "check" : "close"} size={14} /></span>
+            <span className="accounting-review-copy"><strong>Equilíbrio dos lançamentos</strong><small>{exercisePostedEntries.length === 0 ? "Ainda não há movimentos contabilizados neste exercício." : exerciseBalanced ? "Total de débitos igual ao total de créditos." : `Diferença de ${currencyExact(Math.abs(exerciseDebits - exerciseCredits))}.`}</small></span>
+            <span className={`accounting-review-state${exercisePostedEntries.length === 0 ? " is-empty" : exerciseBalanced ? " is-ok" : " is-attention"}`}>{exercisePostedEntries.length === 0 ? "Sem dados" : exerciseBalanced ? "Em ordem" : "Rever"}</span>
+          </div>
+          <div className="accounting-review-item">
+            <span className={`accounting-review-icon${diaries.some((diary) => diary.active) ? " is-ok" : " is-attention"}`}><Icon name={diaries.some((diary) => diary.active) ? "check" : "close"} size={14} /></span>
+            <span className="accounting-review-copy"><strong>Diários ativos</strong><small>{diaries.filter((diary) => diary.active).length} diários disponíveis para registo.</small></span>
+            <span className={`accounting-review-state${diaries.some((diary) => diary.active) ? " is-ok" : " is-attention"}`}>{diaries.some((diary) => diary.active) ? "Em ordem" : "Rever"}</span>
+          </div>
+          <div className="accounting-review-item">
+            <span className={`accounting-review-icon${exerciseDraftEntries.length ? " is-attention" : " is-ok"}`}><Icon name={exerciseDraftEntries.length ? "close" : "check"} size={14} /></span>
+            <span className="accounting-review-copy"><strong>Rascunhos por contabilizar</strong><small>Os rascunhos não alteram os saldos até serem contabilizados.</small></span>
+            <button type="button" className={`accounting-review-state${exerciseDraftEntries.length ? " is-attention" : " is-ok"}`} onClick={openDraftsInDaybook} disabled={exerciseDraftEntries.length === 0}>{exerciseDraftEntries.length} rascunho{exerciseDraftEntries.length === 1 ? "" : "s"}</button>
+          </div>
+          <div className="accounting-review-item">
+            <span className={`accounting-review-icon${exerciseFinanceEntries.length === 0 ? " is-empty" : exerciseFinanceEntriesWithoutReference.length ? " is-attention" : " is-ok"}`}><Icon name={exerciseFinanceEntries.length === 0 ? "chart" : exerciseFinanceEntriesWithoutReference.length ? "close" : "check"} size={14} /></span>
+            <span className="accounting-review-copy"><strong>Origem dos movimentos financeiros</strong><small>{exerciseFinanceEntries.length === 0 ? "Não há lançamentos originados na Tesouraria neste exercício." : `${exerciseFinanceEntries.length - exerciseFinanceEntriesWithoutReference.length} de ${exerciseFinanceEntries.length} lançamentos com documento associado.`}</small></span>
+            <span className={`accounting-review-state${exerciseFinanceEntries.length === 0 ? " is-empty" : exerciseFinanceEntriesWithoutReference.length ? " is-attention" : " is-ok"}`}>{exerciseFinanceEntries.length === 0 ? "Sem dados" : exerciseFinanceEntriesWithoutReference.length ? "Rever" : "Em ordem"}</span>
+          </div>
+          <p className="account-footnote">Esta vista apoia a revisão do exercício. Não substitui a validação do contabilista nem uma declaração contabilística oficial.</p>
+        </section>
+        <aside className="accounting-review-side">
+          <section className="panel accounting-review-summary">
+            <div className="panel-heading"><div><h2>Resumo do balancete</h2><p>Acumulado do exercício ativo</p></div><button className="text-button" type="button" onClick={() => changeView("trial-balance")}>Consultar</button></div>
+            <div className="accounting-review-total-row"><span>Total de débitos</span><strong>{currencyExact(exerciseDebits)}</strong></div>
+            <div className="accounting-review-total-row"><span>Total de créditos</span><strong>{currencyExact(exerciseCredits)}</strong></div>
+            <div className="accounting-review-total-row"><span>Diferença</span><strong className={exerciseBalanced ? "is-ok" : "is-attention"}>{currencyExact(Math.abs(exerciseDebits - exerciseCredits))}</strong></div>
+          </section>
+          <div className="accounting-period-hint"><strong>Próximo passo</strong><p>Confira os documentos de origem e os saldos por conta antes de avançar com o fecho do exercício.</p></div>
+        </aside>
+      </div>
+    </div> : view === "journals" ? <JournalManagement diaries={diaries} entries={journalEntries} onSaveDiary={onSaveDiary} onToggleDiary={onToggleDiary} /> : view === "accounts" ? <section className="panel accounting-chart-panel">
+      <div className="accounting-pgc-strip"><span className="accounting-pgc-seal">PGC</span><span className="accounting-pgc-copy"><strong>Plano Geral de Contabilidade</strong><small>Angola · Decreto n.º 82/01 · saldos de movimentos contabilizados</small></span><label className="account-search"><Icon name="search" size={16} /><input placeholder="Pesquisar código ou designação" aria-label="Pesquisar contas por código ou designação" value={accountSearch} onChange={(event) => setAccountSearch(event.target.value)} /></label></div>
+      <div className="accounting-chart-grid">
+        {classRows.length === 0 ? <AccountingEmptyState
+          icon="search"
+          title="Nenhuma classe encontrada"
+          description="Altere o código ou a designação da pesquisa, ou limpe-a para voltar a ver o plano de contas."
+          action={{ label: "Limpar pesquisa", onClick: () => setAccountSearch("") }}
+        /> : <>
+          <nav className="accounting-class-list" aria-label="Classes do plano de contas">
+            <h2>Classes do PGC</h2>
+            {classRows.map((accountClass) => {
+              const active = selectedClass?.code === accountClass.code;
+              return <button type="button" className={`accounting-class-item${active ? " is-active" : ""}`} key={accountClass.code} aria-current={active ? "true" : undefined} onClick={() => setSelectedClassCode(accountClass.code)}>
+                <span className="accounting-class-number">{accountClass.code}</span><span className="accounting-class-name">{accountClass.name}</span><span className="accounting-class-sum">{currency(accountClass.balance)}</span>
+              </button>;
+            })}
+          </nav>
+          <section className="accounting-accounts-detail">
+            {selectedClass ? <>
+              <div className="accounting-accounts-detail-head"><p>Classe {selectedClass.code} <span aria-hidden="true">/</span> {selectedClass.name}</p><div className="panel-heading"><div><h2>Contas da classe</h2><p>{selectedClassAccounts.length} conta{selectedClassAccounts.length === 1 ? "" : "s"} analítica{selectedClassAccounts.length === 1 ? "" : "s"} e respetivos saldos</p></div><span className={`nature-pill${selectedClass.nature === "Credora" ? " nature-credit" : ""}`}>{selectedClass.nature}</span></div></div>
+              <div className={`table-scroll accounting-accounts-table-scroll${selectedClassAccounts.length === 0 ? " accounting-empty-table" : ""}`}><table className="data-table"><thead><tr><th>CÓDIGO</th><th>DESIGNAÇÃO</th><th>NATUREZA</th><th className="amount-cell">SALDO ATUAL</th></tr></thead><tbody>{selectedClassAccounts.map((account) => {
+                const balance = accountBalances.get(account.code) ?? { debit: 0, credit: 0 };
+                const net = balance.debit - balance.credit;
+                return <tr key={account.code}><td><span className="account-code">{account.code}</span></td><td><strong className="account-title">{account.name}</strong></td><td><span className={`nature-pill ${account.nature === "Credora" ? "nature-credit" : ""}`}>{account.nature}</span></td><td className="amount-cell amount">{currency(Math.abs(net))}</td></tr>;
+              })}</tbody></table>{selectedClassAccounts.length === 0 && <AccountingEmptyState compact
+                icon={normalizedSearch ? "search" : "book"}
+                title={normalizedSearch ? "Nenhuma conta encontrada" : "Sem contas analíticas nesta classe"}
+                description={normalizedSearch ? "Não há contas nesta classe que correspondam à pesquisa." : "Esta classe não tem contas analíticas para consultar."}
+                action={normalizedSearch ? { label: "Limpar pesquisa", onClick: () => setAccountSearch("") } : undefined}
+              />}</div>
+              <p className="account-footnote">Os saldos apresentados consideram apenas lançamentos contabilizados. A estrutura das subcontas deve ser validada por um contabilista.</p>
+            </> : <AccountingEmptyState compact icon="book" title="Selecione uma classe" description="As contas e os saldos da classe escolhida aparecerão aqui." />}
+          </section>
+        </>}
+      </div>
+    </section> : <section className="panel accounts-panel trial-balance-panel accounting-trial-panel">
+      <div className="panel-heading"><div><h2>Balancete acumulado</h2><p>{formatDate(accounting.exerciseStart)} a {formatDate(accounting.exerciseEnd)} · Kwanza (AOA)</p></div><div className="accounting-trial-actions"><span className={`balanced-status${exercisePostedEntries.length === 0 ? " is-empty" : exerciseBalanced ? "" : " journal-unbalanced"}`}><Icon name={exercisePostedEntries.length === 0 ? "chart" : exerciseBalanced ? "check" : "close"} size={14} /> {exercisePostedEntries.length === 0 ? "Sem movimentos" : exerciseBalanced ? "Mapa equilibrado" : "Diferença encontrada"}</span><button type="button" className="button button-outline" onClick={exportTrialBalance}><Icon name="download" size={15} /> Exportar CSV</button></div></div>
+      <div className="accounting-trial-controls">
+        <div className="accounting-filter-select"><SearchableSelect value={trialClassFilter} onChange={setTrialClassFilter} ariaLabel="Filtrar balancete por classe" portalMenu options={[{ value: "Todas", label: "Todas as classes" }, ...accountClasses.map((accountClass) => ({ value: accountClass.code, label: `Classe ${accountClass.code} · ${accountClass.name}` }))]} /></div>
+        <label className="accounting-trial-search"><Icon name="search" size={15} /><input type="search" aria-label="Pesquisar conta no balancete" placeholder="Pesquisar código ou conta" value={trialSearch} onChange={(event) => setTrialSearch(event.target.value)} /></label>
+      </div>
+      <div className={`table-scroll${visibleTrialRows.length === 0 ? " accounting-empty-table" : ""}`}><table className="data-table trial-balance-table"><thead><tr><th>CÓDIGO</th><th>DESIGNAÇÃO</th><th className="amount-cell">DÉBITOS</th><th className="amount-cell">CRÉDITOS</th><th className="amount-cell">SALDO DEVEDOR</th><th className="amount-cell">SALDO CREDOR</th></tr></thead><tbody>{visibleTrialRows.map((account) => <tr key={account.code}><td><span className="account-code">{account.code}</span></td><td><strong className="account-title">{account.name}</strong></td><td className="amount-cell amount">{currencyExact(account.debit)}</td><td className="amount-cell amount">{currencyExact(account.credit)}</td><td className="amount-cell amount">{account.debitBalance ? currencyExact(account.debitBalance) : "—"}</td><td className="amount-cell amount">{account.creditBalance ? currencyExact(account.creditBalance) : "—"}</td></tr>)}</tbody>{visibleTrialRows.length > 0 && <tfoot><tr><th colSpan={2}>Totais filtrados</th><th className="amount-cell">{currencyExact(visibleTrialTotals.debit)}</th><th className="amount-cell">{currencyExact(visibleTrialTotals.credit)}</th><th className="amount-cell">{currencyExact(visibleTrialTotals.debitBalance)}</th><th className="amount-cell">{currencyExact(visibleTrialTotals.creditBalance)}</th></tr></tfoot>}</table>{visibleTrialRows.length === 0 && (trialRows.length === 0
+        ? <AccountingEmptyState compact icon="chart" title="Ainda não há saldos contabilizados" description="O balancete será preenchido com os movimentos contabilizados neste exercício." action={{ label: "Criar primeiro lançamento", onClick: () => openNewEntry(), primary: true }} />
+        : <AccountingEmptyState compact icon="search" title="Nenhuma conta corresponde aos filtros" description="Altere a pesquisa ou a classe selecionada, ou limpe os filtros para voltar a ver o balancete." action={{ label: "Limpar filtros", onClick: () => { setTrialSearch(""); setTrialClassFilter("Todas"); } }} />)}</div>
+      <div className="account-footnote">Os saldos devedores e credores apresentam-se separados por natureza. A diferença do exercício é {currencyExact(Math.abs(exerciseDebits - exerciseCredits))}.</div>
     </section>}
     <section className="panel journal-history-panel" id="journal-history-panel">
       <div className="panel-heading"><div><h2>Histórico de lançamentos</h2><p>{journalEntries.length} lançamentos · Rascunhos não alteram saldos</p></div></div>
       <div className="journal-history-toolbar">
         <span>{visibleJournalEntries.length} de {journalEntries.length} lançamentos</span>
-        <label className="journal-history-search"><Icon name="search" size={15} /><input type="search" placeholder="Pesquisar número, descrição ou diário..." value={journalSearch} onChange={(event) => setJournalSearch(event.target.value)} /></label>
-        <div className="journal-history-status"><span>Estado</span><SearchableSelect value={journalStatusFilter} onChange={(value) => setJournalStatusFilter(value as "Todos" | "Rascunho" | "Contabilizado")} ariaLabel="Filtrar histórico por estado" options={["Todos", "Rascunho", "Contabilizado"]} /></div>
-        {visibleJournalEntries.length > 0 && (journalSearch || journalStatusFilter !== "Todos") && <button className="text-button" type="button" onClick={() => { setJournalSearch(""); setJournalStatusFilter("Todos"); }}>Limpar filtros</button>}
+        <label className="journal-history-search"><Icon name="search" size={15} /><input type="search" placeholder="Pesquisar número, descrição ou diário..." value={journalSearch} onChange={(event) => { setJournalSearch(event.target.value); setJournalHistoryPage(1); }} /></label>
+        <div className="journal-history-status"><span>Estado</span><SearchableSelect value={journalStatusFilter} onChange={(value) => { setJournalStatusFilter(value as "Todos" | "Rascunho" | "Contabilizado"); setJournalHistoryPage(1); }} ariaLabel="Filtrar histórico por estado" options={["Todos", "Rascunho", "Contabilizado"]} /></div>
+        {visibleJournalEntries.length > 0 && (journalSearch || journalStatusFilter !== "Todos") && <button className="text-button" type="button" onClick={() => { setJournalSearch(""); setJournalStatusFilter("Todos"); setJournalHistoryPage(1); }}>Limpar filtros</button>}
       </div>
-      <div className="table-scroll"><table className="data-table journal-history-table"><thead><tr><th>NÚMERO</th><th>DATA</th><th>DESCRIÇÃO</th><th>DIÁRIO</th><th className="amount-cell">DÉBITOS</th><th className="amount-cell">CRÉDITOS</th><th>ESTADO</th><th>AÇÕES</th></tr></thead><tbody>{visibleJournalEntries.map((entry) => {
+      <div className={`table-scroll${visibleJournalEntries.length === 0 ? " accounting-empty-table" : ""}`}><table className="data-table journal-history-table" id="journal-history-table"><thead><tr><th>NÚMERO</th><th>DATA</th><th>DESCRIÇÃO</th><th>DIÁRIO</th><th className="amount-cell">DÉBITOS</th><th className="amount-cell">CRÉDITOS</th><th>ESTADO</th><th>AÇÕES</th></tr></thead><tbody>{pageJournalEntries.map((entry) => {
         const posted = entry.status === "Contabilizado";
         const debit = posted ? entry.lines.reduce((total, line) => total + line.debit, 0) : 0;
         const credit = posted ? entry.lines.reduce((total, line) => total + line.credit, 0) : 0;
         const canReverse = entry.status === "Contabilizado" && canReverseEntry(entry);
         return <tr key={entry.id}><td><span className="account-code">{formatNumber(entry)}</span></td><td>{formatDate(entry.date)}</td><td><strong className="account-title">{entry.description || "Sem descrição"}</strong><small className="journal-line-count">{entry.lines.length} linhas{entry.sourceDocument ? ` · ${entry.sourceDocument}` : ""}</small></td><td>{entry.journal || "—"}</td><td className="amount-cell amount">{posted ? currency(debit) : "—"}</td><td className="amount-cell amount">{posted ? currency(credit) : "—"}</td><td>{entry.status === "Rascunho" ? <span className="draft-status">Rascunho</span> : entry.reversalOf ? <span className="draft-status">Estorno</span> : entry.reversedBy ? <span className="draft-status">Estornado</span> : <span className="category-status status-active"><i />Contabilizado</span>}</td><td>{entry.status === "Rascunho" ? <button className="category-toggle" onClick={() => openDraft(entry)}>Continuar</button> : entry.reversalOf || entry.reversedBy ? <span className="journal-action-note">Sem edição</span> : <button className="category-toggle" disabled={!canReverse} title={canReverse ? undefined : entry.financeOrigin ? "Reverta esta operação na Tesouraria para manter saldos e documentos sincronizados" : "Reative o diário para poder estornar este lançamento"} onClick={() => { setReverseError(""); setEntryToReverse(entry); }}>{canReverse ? "Estornar" : entry.financeOrigin ? "Movimento financeiro" : "Diário inativo"}</button>}</td></tr>;
-      })}</tbody></table>{visibleJournalEntries.length === 0 && <div className="list-empty-state">{journalEntries.length === 0 ? <><span>Ainda não existem lançamentos.</span><button className="text-button" type="button" onClick={openNewEntry}>Criar o primeiro lançamento</button></> : <><span>Nenhum lançamento corresponde aos filtros atuais.</span><button className="text-button" type="button" onClick={() => { setJournalSearch(""); setJournalStatusFilter("Todos"); }}>Limpar filtros</button></>}</div>}</div>
+      })}</tbody></table>{visibleJournalEntries.length === 0 && (journalEntries.length === 0
+        ? <AccountingEmptyState compact icon="receipt" title="Ainda não existem lançamentos" description="Os movimentos contabilísticos e os rascunhos serão listados aqui." action={{ label: "Criar primeiro lançamento", onClick: () => openNewEntry(), primary: true }} />
+        : <AccountingEmptyState compact icon="search" title="Nenhum lançamento encontrado" description="Altere a pesquisa ou o estado selecionado, ou limpe os filtros para voltar a ver o histórico." action={{ label: "Limpar filtros", onClick: () => { setJournalSearch(""); setJournalStatusFilter("Todos"); setJournalHistoryPage(1); } }} />)}</div>
+      {journalHistoryPageCount > 1 && <div className="accounting-history-pagination">
+        <div className="accounting-history-pagination-summary">
+          <span>A mostrar <strong>{journalHistoryPageStart}–{journalHistoryPageEnd}</strong> de <strong>{visibleJournalEntries.length}</strong> lançamentos</span>
+          <label>Itens por página:<SearchableSelect className="accounting-history-page-size" value={String(journalHistoryPageSize)} onChange={(value) => { setJournalHistoryPageSize(Number(value)); setJournalHistoryPage(1); }} ariaLabel="Lançamentos por página" portalMenu options={["10", "20", "50"]} /></label>
+        </div>
+        <nav className="accounting-history-pagination-controls" aria-label="Paginação do histórico de lançamentos" aria-controls="journal-history-table">
+          <button type="button" aria-label="Página anterior" disabled={displayedJournalHistoryPage === 1} onClick={() => setJournalHistoryPage((page) => Math.max(1, page - 1))}>‹</button>
+          <span>Página {displayedJournalHistoryPage} de {journalHistoryPageCount}</span>
+          <button type="button" aria-label="Página seguinte" disabled={displayedJournalHistoryPage >= journalHistoryPageCount} onClick={() => setJournalHistoryPage((page) => Math.min(journalHistoryPageCount, page + 1))}>›</button>
+        </nav>
+      </div>}
       <div className="account-footnote">Lançamentos contabilizados são imutáveis; correcções são registadas por estorno. O estado e os números são demonstrativos e guardados apenas nesta sessão.</div>
     </section>
     </div>
-    {modalOpen && <JournalEntryModal userId={userId} teamId={teamId} entries={journalEntries} diaries={diaries} draft={editingDraft} accounting={accounting} onClose={() => { setModalOpen(false); setEditingDraft(null); }} onSave={onSaveJournal} />}
-    {entryToReverse && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEntryToReverse(null); }}><div className="modal reversal-modal" role="dialog" aria-modal="true" aria-labelledby="reverse-title"><div className="modal-header"><div><span className="eyebrow">CONTABILIDADE · ESTORNO</span><h2 id="reverse-title">Confirmar estorno</h2></div><button type="button" className="icon-button" onClick={() => setEntryToReverse(null)} aria-label="Fechar"><Icon name="close" size={20} /></button></div><p>Será criado um novo lançamento no diário <strong>{entryToReverse.journal}</strong>, com débitos e créditos invertidos, para <strong>{formatNumber(entryToReverse)} · {entryToReverse.description}</strong>. O original será mantido no histórico.</p>{reverseError && <div className="form-error">{reverseError}</div>}<div className="modal-actions"><button className="button button-outline" onClick={() => setEntryToReverse(null)}>Cancelar</button><button className="button button-primary" onClick={() => { const error = onReverseJournal(entryToReverse.id); if (error) { setReverseError(error); return; } setEntryToReverse(null); }}>Confirmar estorno</button></div></div></div>}
+    {modalOpen && <JournalEntryModal userId={userId} teamId={teamId} entries={journalEntries} diaries={diaries} draft={editingDraft} initialDate={newEntryInitialDate} accounting={accounting} onClose={() => { setModalOpen(false); setEditingDraft(null); setNewEntryInitialDate(undefined); }} onSave={(entry, draftId) => { const error = onSaveJournal(entry, draftId); if (!error) setJournalHistoryPage(1); return error; }} />}
+    {entryToReverse && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEntryToReverse(null); }}><div className="modal reversal-modal" role="dialog" aria-modal="true" aria-labelledby="reverse-title"><div className="modal-header"><div><span className="eyebrow">CONTABILIDADE · ESTORNO</span><h2 id="reverse-title">Confirmar estorno</h2></div><button type="button" className="icon-button" onClick={() => setEntryToReverse(null)} aria-label="Fechar"><Icon name="close" size={20} /></button></div><p>Será criado um novo lançamento no diário <strong>{entryToReverse.journal}</strong>, com débitos e créditos invertidos, para <strong>{formatNumber(entryToReverse)} · {entryToReverse.description}</strong>. O original será mantido no histórico.</p>{reverseError && <div className="form-error">{reverseError}</div>}<div className="modal-actions"><button className="button button-outline" onClick={() => setEntryToReverse(null)}>Cancelar</button><button className="button button-primary" onClick={() => { const error = onReverseJournal(entryToReverse.id); if (error) { setReverseError(error); return; } setJournalHistoryPage(1); setEntryToReverse(null); }}>Confirmar estorno</button></div></div></div>}
   </>;
 }
 
@@ -3721,7 +4015,6 @@ function LedgerAccountModal({ onClose, onSave }: {
     }) {
       const journalAccounts = useContext(LedgerAccountsContext);
       const [showLedgerModal, setShowLedgerModal] = useState(false);
-      const [catalogSearch, setCatalogSearch] = useState("");
       const [draft, setDraft] = useState(settings);
       const [feedback, setFeedback] = useState("");
       const [saved, setSaved] = useState(false);
@@ -3732,10 +4025,6 @@ function LedgerAccountModal({ onClose, onSave }: {
       const [showAccountantModal, setShowAccountantModal] = useState(false);
       const [newClosedPeriod, setNewClosedPeriod] = useState("");
       const selectedOption = configurationCatalog.find((option) => option.id === selectedId);
-      const visibleOptions = useMemo(() => {
-        const normalized = normalizeSearchText(catalogSearch);
-        return configurationCatalog.filter((option) => !normalized || normalizeSearchText(`${option.title} ${option.description} ${option.group}`).includes(normalized));
-      }, [catalogSearch]);
       const groups = ["Empresa", "Acessos", "Contabilidade", "Financeiro", "Preferências"] as const;
       const settingsNavigation = (
         <aside className="settings-workspace-nav panel">
@@ -3743,18 +4032,9 @@ function LedgerAccountModal({ onClose, onSave }: {
             <span className="settings-workspace-overline">Administração</span>
             <strong>Áreas de configuração</strong>
           </div>
-          <label className="settings-workspace-search">
-            <Icon name="search" size={16} />
-            <input
-              aria-label="Pesquisar áreas de configuração"
-              value={catalogSearch}
-              onChange={(event) => setCatalogSearch(event.target.value)}
-              placeholder="Pesquisar áreas..."
-            />
-          </label>
           <nav className="settings-workspace-nav-list" aria-label="Áreas de configuração">
             {groups.map((group) => {
-              const options = visibleOptions.filter((option) => option.group === group);
+              const options = configurationCatalog.filter((option) => option.group === group);
               return options.length > 0 ? <section className="settings-workspace-group" key={group}>
                 <h2>{group}</h2>
                 {options.map((option) => (
@@ -3777,7 +4057,6 @@ function LedgerAccountModal({ onClose, onSave }: {
                 ))}
               </section> : null;
             })}
-            {visibleOptions.length === 0 && <p className="settings-workspace-empty">Nenhuma área corresponde à pesquisa.</p>}
           </nav>
           <div className="settings-workspace-help">
             <span className="settings-workspace-help-icon"><Icon name="help" size={16} /></span>
@@ -3867,14 +4146,25 @@ function LedgerAccountModal({ onClose, onSave }: {
       const removeClosedPeriod = (period: string) => {
         updateAccounting("closedPeriods", (draft.accounting.closedPeriods ?? []).filter((item) => item !== period));
       };
+      const settingsDetailHeader = (group: string, title: string, description: string) => (
+        <div className="settings-detail-heading">
+          <div className="settings-detail-heading-copy">
+            <span>{group}</span>
+            <h1 id="settings-detail-title">{title}</h1>
+            <p>{description}</p>
+          </div>
+          <span className="settings-status">Configuração</span>
+        </div>
+      );
 
       const renderSelectedOption = () => {
         if (!selectedOption) return null;
         const backButton = <PageBackLink label="Visão geral das configurações" onClick={() => onSelectOption(null)} />;
         if (selectedOption.id === "empresa") {
-          return <form className="settings-page" onSubmit={saveSettingsDraft}>
-            {backButton}<SectionTitle eyebrow="EMPRESA" title="Dados da empresa" description="Informações utilizadas em documentos, relatórios e identificação da conta." />
-            <section className="panel settings-panel">
+          return <form className="settings-page settings-detail-page" onSubmit={saveSettingsDraft}>
+            {backButton}
+            <section className="panel settings-panel settings-detail-panel" aria-labelledby="settings-detail-title">
+              {settingsDetailHeader("Empresa", "Dados da empresa", "Informações utilizadas em documentos, relatórios e identificação da conta.")}
               <div className="settings-form-grid">
                 <label className="form-label settings-field-wide">Nome da empresa *<input value={draft.company.name} onChange={(event) => updateCompany("name", event.target.value)} required /></label>
                 <label className="form-label">NIF *<input value={draft.company.nif} onChange={(event) => updateCompany("nif", event.target.value)} required /></label>
@@ -3884,15 +4174,18 @@ function LedgerAccountModal({ onClose, onSave }: {
                 <label className="form-label">Província<input value={draft.company.province} onChange={(event) => updateCompany("province", event.target.value)} /></label>
                 <label className="form-label">País<input value={draft.company.country} onChange={(event) => updateCompany("country", event.target.value)} /></label>
               </div>
-              <div className="settings-feedback">{feedback && <span className={saved ? "settings-success" : "settings-error"}>{saved ? "Dados guardados." : feedback}</span>}</div>
-              <div className="settings-actions"><button className="button button-outline" type="button" onClick={() => { setDraft(settings); setFeedback(""); setSaved(false); }}>Restaurar</button><button className="button button-primary" type="submit"><Icon name="check" size={16} /> Guardar empresa</button></div>
+              <div className="settings-detail-footer">
+                <div className="settings-feedback" aria-live="polite">{feedback && <span className={saved ? "settings-success" : "settings-error"}>{saved ? "Dados guardados." : feedback}</span>}</div>
+                <div className="settings-actions"><button className="button button-outline" type="button" onClick={() => { setDraft(settings); setFeedback(""); setSaved(false); }}>Restaurar</button><button className="button button-primary" type="submit"><Icon name="check" size={16} /> Guardar empresa</button></div>
+              </div>
             </section>
           </form>;
         }
         if (selectedOption.id === "preferencias") {
-          return <form className="settings-page" onSubmit={saveSettingsDraft}>
-            {backButton}<SectionTitle eyebrow="PREFERÊNCIAS" title="Preferências" description="Idioma, formato de datas e alertas da aplicação." />
-            <section className="panel settings-panel">
+          return <form className="settings-page settings-detail-page" onSubmit={saveSettingsDraft}>
+            {backButton}
+            <section className="panel settings-panel settings-detail-panel" aria-labelledby="settings-detail-title">
+              {settingsDetailHeader("Preferências", "Preferências", "Idioma, formato de datas e alertas da aplicação.")}
               <div className="settings-form-grid">
                 <label className="form-label">Idioma<select value={draft.preferences.language} onChange={(event) => updatePreference("language", event.target.value)}><option>Português (Angola)</option><option>Português (Portugal)</option></select></label>
                 <label className="form-label">Formato da data<select value={draft.preferences.dateFormat} onChange={(event) => updatePreference("dateFormat", event.target.value)}><option>DD/MM/AAAA</option><option>AAAA-MM-DD</option></select></label>
@@ -3901,19 +4194,22 @@ function LedgerAccountModal({ onClose, onSave }: {
                 <label><span><strong>Notificações por e-mail</strong><small>Receber avisos sobre documentos e operações.</small></span><input type="checkbox" checked={draft.preferences.emailNotifications} onChange={(event) => updatePreference("emailNotifications", event.target.checked)} /></label>
                 <label><span><strong>Alertas de saldo</strong><small>Notificar quando uma conta atingir o limite.</small></span><input type="checkbox" checked={draft.preferences.balanceAlerts} onChange={(event) => updatePreference("balanceAlerts", event.target.checked)} /></label>
               </div>
-              <div className="settings-feedback">{feedback && <span className={saved ? "settings-success" : "settings-error"}>{saved ? "Preferências guardadas." : feedback}</span>}</div>
-              <div className="settings-actions"><button className="button button-outline" type="button" onClick={() => { setDraft(settings); setFeedback(""); setSaved(false); }}>Restaurar</button><button className="button button-primary" type="submit"><Icon name="check" size={16} /> Guardar preferências</button></div>
+              <div className="settings-detail-footer">
+                <div className="settings-feedback" aria-live="polite">{feedback && <span className={saved ? "settings-success" : "settings-error"}>{saved ? "Preferências guardadas." : feedback}</span>}</div>
+                <div className="settings-actions"><button className="button button-outline" type="button" onClick={() => { setDraft(settings); setFeedback(""); setSaved(false); }}>Restaurar</button><button className="button button-primary" type="submit"><Icon name="check" size={16} /> Guardar preferências</button></div>
+              </div>
             </section>
           </form>;
         }
         if (selectedOption.id === "exercicios") {
           const closedPeriods = [...(draft.accounting.closedPeriods ?? [])].sort().reverse();
-          return <form className="settings-page" onSubmit={saveSettingsDraft}>
-            {backButton}<SectionTitle eyebrow="EMPRESA · CONTABILIDADE" title="Exercícios e períodos" description="Defina o exercício ativo e os meses encerrados." />
-            <section className="panel settings-panel">
-              <div className="settings-section-heading"><div><h2>Exercício ativo</h2><p>Novos lançamentos e documentos devem respeitar este intervalo.</p></div></div>
+          return <form className="settings-page settings-detail-page" onSubmit={saveSettingsDraft}>
+            {backButton}
+            <section className="panel settings-panel settings-detail-panel" aria-labelledby="settings-detail-title">
+              {settingsDetailHeader("Empresa", "Exercícios e períodos", "Defina o exercício ativo e os meses encerrados.")}
               <div className="settings-form-grid">
                 <label className="form-label">Ano do exercício *<input inputMode="numeric" maxLength={4} value={draft.accounting.fiscalYear} onChange={(event) => updateAccounting("fiscalYear", event.target.value)} required /></label>
+                <div className="form-label settings-detail-state">Estado<span className="settings-detail-state-value"><span className="status-pill status-active">Ativo</span></span></div>
                 <label className="form-label">Data de início *<input type="date" value={draft.accounting.exerciseStart} onChange={(event) => updateAccounting("exerciseStart", event.target.value)} required /></label>
                 <label className="form-label">Data de fim *<input type="date" value={draft.accounting.exerciseEnd} onChange={(event) => updateAccounting("exerciseEnd", event.target.value)} required /></label>
               </div>
@@ -3926,13 +4222,16 @@ function LedgerAccountModal({ onClose, onSave }: {
                 <div className="settings-field-action"><button className="button button-outline" type="button" onClick={addClosedPeriod}><Icon name="plus" size={15} /> Adicionar bloqueio</button></div>
               </div>
               <div className="table-scroll">
-                <table className="data-table configuration-data-table"><thead><tr><th>Período</th><th>Estado</th><th>Ação</th></tr></thead><tbody>
-                  {closedPeriods.map((period) => <tr key={period}><td><strong>{new Intl.DateTimeFormat("pt-AO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}-01T00:00:00.000Z`))}</strong><small className="journal-line-count">{period}</small></td><td><span className={`status-pill ${draft.accounting.lockClosedPeriod ? "status-active" : "status-inactive"}`}>{draft.accounting.lockClosedPeriod ? "Bloqueado" : "Suspenso"}</span></td><td><button className="category-toggle" type="button" onClick={() => removeClosedPeriod(period)}>Reabrir</button></td></tr>)}
-                </tbody></table>
-                {closedPeriods.length === 0 && <div className="empty-report">Ainda não existem períodos encerrados.</div>}
+                {closedPeriods.length > 0
+                  ? <table className="data-table configuration-data-table"><thead><tr><th>Período</th><th>Estado</th><th>Ação</th></tr></thead><tbody>
+                    {closedPeriods.map((period) => <tr key={period}><td><strong>{new Intl.DateTimeFormat("pt-AO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}-01T00:00:00.000Z`))}</strong><small className="journal-line-count">{period}</small></td><td><span className={`status-pill ${draft.accounting.lockClosedPeriod ? "status-active" : "status-inactive"}`}>{draft.accounting.lockClosedPeriod ? "Bloqueado" : "Suspenso"}</span></td><td><button className="category-toggle" type="button" onClick={() => removeClosedPeriod(period)}>Reabrir</button></td></tr>)}
+                  </tbody></table>
+                  : <div className="settings-detail-note" role="status"><Icon name="calendar" size={16} /><span>Ainda não existem períodos encerrados.</span></div>}
               </div>
-              <div className="settings-feedback">{feedback && <span className={saved ? "settings-success" : "settings-error"}>{saved ? "Exercício e períodos guardados." : feedback}</span>}</div>
-              <div className="settings-actions"><button className="button button-outline" type="button" onClick={() => { setDraft(settings); setNewClosedPeriod(""); setFeedback(""); setSaved(false); }}>Restaurar</button><button className="button button-primary" type="submit"><Icon name="check" size={16} /> Guardar configuração</button></div>
+              <div className="settings-detail-footer">
+                <div className="settings-feedback" aria-live="polite">{feedback && <span className={saved ? "settings-success" : "settings-error"}>{saved ? "Exercício e períodos guardados." : feedback}</span>}</div>
+                <div className="settings-actions"><button className="button button-outline" type="button" onClick={() => { setDraft(settings); setNewClosedPeriod(""); setFeedback(""); setSaved(false); }}>Restaurar</button><button className="button button-primary" type="submit"><Icon name="check" size={16} /> Guardar configuração</button></div>
+              </div>
             </section>
           </form>;
         }

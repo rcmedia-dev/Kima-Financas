@@ -9,10 +9,13 @@ export const APP_PAGE_ROUTES = {
 
 export type AppPage = keyof typeof APP_PAGE_ROUTES;
 
-export type AccountingView = "accounts" | "journals" | "trial-balance";
+export type AccountingView = "overview" | "daybook" | "accounts" | "review" | "journals" | "trial-balance";
 
 export const ACCOUNTING_VIEW_ROUTES: Record<AccountingView, string> = {
+  overview: "/contabilidade",
+  daybook: "/contabilidade/diario",
   accounts: "/contabilidade/plano-de-contas",
+  review: "/contabilidade/revisao",
   journals: "/contabilidade/diarios",
   "trial-balance": "/contabilidade/balancete",
 };
@@ -65,7 +68,9 @@ export const CONFIGURATION_ROUTE_IDS = [
 export type ConfigurationRouteId = typeof CONFIGURATION_ROUTE_IDS[number];
 
 const accountingViewBySegment: Record<string, AccountingView> = {
+  diario: "daybook",
   "plano-de-contas": "accounts",
+  revisao: "review",
   diarios: "journals",
   balancete: "trial-balance",
 };
@@ -108,7 +113,7 @@ export function getAccountingViewFromSegments(segments: readonly string[]): Acco
   const segment = segments[1];
   return segments[0] === "contabilidade" && segment && Object.prototype.hasOwnProperty.call(accountingViewBySegment, segment)
     ? accountingViewBySegment[segment]
-    : "accounts";
+    : "overview";
 }
 
 export function getFinanceViewFromSegments(segments: readonly string[]): FinanceView {

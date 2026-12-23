@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Design System — Kima RH</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="ds.css" />
+<style>
+  .ds-section { margin-bottom: 28px; }
+  .ds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding: 20px; }
+  .swatch {
+    border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden;
+    background: var(--surface); cursor: pointer; text-align: left; padding: 0;
+    transition: border-color .15s, transform .12s;
+  }
+  .swatch:hover { border-color: var(--brand-tint); transform: translateY(-1px); }
+  .swatch-color { height: 54px; border-bottom: 1px solid var(--line-soft); }
+  .swatch-meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .swatch-meta strong { font-size: 12px; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .swatch-meta span { font-size: 11px; color: var(--muted); }
+  .ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 20px; }
+  .ds-stack { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+  .ds-type-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line-soft); }
+  .ds-type-row:last-child { border-bottom: none; }
+  .ds-type-meta { font-size: 11.5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+  .ds-radius-box { width: 56px; height: 56px; background: var(--brand-soft); border: 1px solid var(--brand-tint); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--brand-ink); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark">DS</div>
+      <div class="brand-text">
+        <p class="brand-name">Kima RH</p>
+        <p class="brand-sub">Design System</p>
+      </div>
+    </div>
+
+    <nav class="rail-nav">
+      <div class="rail-group">
+        <p class="rail-group-label">Fundações</p>
+        <a href="#cores" class="rail-link active" aria-current="page">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          <span>Cores e Tokens</span>
+        </a>
+        <a href="#tipografia" class="rail-link">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg>
+          <span>Tipografia e Raios</span>
+        </a>
+      </div>
+      <div class="rail-group">
+        <p class="rail-group-label">Componentes</p>
+        <a href="#botoes" class="rail-link">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/></svg>
+          <span>Botões e Badges</span>
+        </a>
+        <a href="#metricas" class="rail-link">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Métricas e Resumos</span>
+        </a>
+        <a href="#tabelas" class="rail-link">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          <span>Tabelas e Toolbar</span>
+        </a>
+        <a href="#formularios" class="rail-link">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Formulários</span>
+        </a>
+        <a href="#feedback" class="rail-link">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Modal, Toast e Empty</span>
+        </a>
+      </div>
+    </nav>
+
+    <div class="rail-footer">
+      <a href="funcionarios.html" class="rail-link">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>Voltar aos Protótipos</span>
+      </a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <span>Kima RH</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        <span>Design System</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge badge-brand">ds.css v1</span>
+        <div class="avatar-user" title="Design System">DS</div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Design System — Kima RH</h1>
+          <p class="page-desc">Tokens, tipografia e componentes extraídos de <code>Docs/ds.css</code> e dos módulos HTML.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-secondary btn-md" type="button" id="openToastBtn">Testar Toast</button>
+          <button class="btn btn-primary btn-md" type="button" id="openModalBtn">Abrir Modal</button>
+        </div>
+      </div>
+
+      <!-- Cores -->
+      <section class="ds-section card" id="cores">
+        <div class="card-header bordered">
+          <div>
+            <h2 class="card-title">Cores e Tokens</h2>
+            <p class="card-desc">Clique em qualquer amostra para copiar a variável CSS.</p>
+          </div>
+        </div>
+        <div class="ds-grid" id="swatchGrid"></div>
+      </section>
+
+      <!-- Tipografia & Raios -->
+      <section class="ds-section card" id="tipografia">
+        <div class="card-header bordered">
+          <div>
+            <h2 class="card-title">Tipografia e Raios de Borda</h2>
+            <p class="card-desc">Família Inter com números tabulares em tabelas e métricas.</p>
+          </div>
+        </div>
+        <div class="ds-type-row">
+          <span class="page-title" style="font-size:25px;">Título de Página</span>
+          <span class="ds-type-meta">.page-title · 25px / 700</span>
+        </div>
+        <div class="ds-type-row">
+          <span class="stat-value">1.450.000 Kz</span>
+          <span class="ds-type-meta">.stat-value · 22px / 700 / tabular-nums</span>
+        </div>
+        <div class="ds-type-row">
+          <span class="card-title">Título de Cartão</span>
+          <span class="ds-type-meta">.card-title · 16px / 700</span>
+        </div>
+        <div class="ds-type-row">
+          <span>Texto padrão de corpo e tabela</span>
+          <span class="ds-type-meta">body · 13.5px / 400</span>
+        </div>
+        <div class="ds-type-row">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);">Cabeçalho de Tabela / Grupo</span>
+          <span class="ds-type-meta">th / .rail-group-label · 11px / 700 / uppercase</span>
+        </div>
+        <div class="ds-row" style="border-top:1px solid var(--line-soft);">
+          <div class="ds-radius-box" style="border-radius:var(--r-sm);">9px</div>
+          <div class="ds-radius-box" style="border-radius:var(--r);">12px</div>
+          <div class="ds-radius-box" style="border-radius:var(--r-lg);">16px</div>
+          <div class="ds-radius-box" style="border-radius:var(--r-xl);">20px</div>
+          <div class="ds-radius-box" style="border-radius:999px;">999px</div>
+        </div>
+      </section>
+
+      <!-- Botões e Badges -->
+      <section class="ds-section card" id="botoes">
+        <div class="card-header bordered">
+          <div>
+            <h2 class="card-title">Botões, Avatares e Badges</h2>
+            <p class="card-desc">Alturas padrão de 32px e 40px (<code>.btn-md</code>).</p>
+          </div>
+        </div>
+        <div class="ds-row" style="border-bottom:1px solid var(--line-soft);">
+          <button class="btn btn-primary btn-md" type="button">Primário MD</button>
+          <button class="btn btn-primary" type="button">Primário</button>
+          <button class="btn btn-secondary" type="button">Secundário</button>
+          <button class="btn btn-ghost" type="button">Ghost</button>
+          <button class="btn btn-danger" type="button">Perigo</button>
+          <button class="btn btn-primary" type="button" disabled>Desativado</button>
+          <button class="icon-btn" type="button" aria-label="Editar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+          <button class="icon-btn danger" type="button" aria-label="Remover">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
+        </div>
+        <div class="ds-row">
+          <div class="avatar">AR</div>
+          <span class="badge badge-success"><span class="dot"></span>Ativo</span>
+          <span class="badge badge-warning"><span class="dot"></span>Pendente</span>
+          <span class="badge badge-info"><span class="dot"></span>Em análise</span>
+          <span class="badge badge-danger"><span class="dot"></span>Inativo</span>
+          <span class="badge badge-neutral">Rascunho</span>
+          <span class="badge badge-brand">Sénior</span>
+        </div>
+      </section>
+
+      <!-- Métricas -->
+      <section class="ds-section" id="metricas">
+        <div class="stat-row">
+          <div class="stat-card">
+            <p class="stat-label">Colaboradores</p>
+            <p class="stat-value">128</p>
+            <p class="stat-sub">94% ativos neste mês</p>
+          </div>
+          <div class="stat-card">
+            <p class="stat-label">Presenças hoje</p>
+            <p class="stat-value">116</p>
+            <p class="stat-sub">4 em trabalho remoto</p>
+          </div>
+          <div class="stat-card">
+            <p class="stat-label">Férias agendadas</p>
+            <p class="stat-value">9</p>
+            <p class="stat-sub">Próximos 30 dias</p>
+          </div>
+          <div class="stat-card">
+            <p class="stat-label">Folha prevista</p>
+            <p class="stat-value">18,4M</p>
+            <p class="stat-sub">AOA · competência atual</p>
+          </div>
+        </div>
+        <div class="payroll-summary">
+          <div><span class="stat-label">Salário Base</span><strong>12.000.000 AOA</strong></div>
+          <div><span class="stat-label">Subsídios</span><strong>2.400.000 AOA</strong></div>
+          <div><span class="stat-label">Descontos</span><strong>1.150.000 AOA</strong></div>
+          <div class="payroll-net"><span class="stat-label">Total Líquido</span><strong>13.250.000 AOA</strong></div>
+        </div>
+      </section>
+
+      <!-- Tabelas -->
+      <section class="ds-section card" id="tabelas">
+        <div class="toolbar">
+          <div class="search">
+            <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" placeholder="Buscar colaborador..." aria-label="Buscar colaborador" />
+          </div>
+          <select class="select-sm" aria-label="Filtrar departamento">
+            <option>Todos os departamentos</option>
+            <option>Tecnologia</option>
+            <option>Financeiro</option>
+          </select>
+          <span class="toolbar-meta">2 de 24 registos</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Colaborador</th>
+                <th>Cargo</th>
+                <th>Estado</th>
+                <th style="text-align:right;">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="cell-name">
+                    <div class="avatar">AR</div>
+                    <div><strong>Ana Ribeiro</strong><small>ana.ribeiro@kima.ao</small></div>
+                  </div>
+                </td>
+                <td>Gestora de RH<span class="cell-sub">Recursos Humanos</span></td>
+                <td><span class="badge badge-success"><span class="dot"></span>Ativo</span></td>
+                <td>
+                  <div class="cell-actions">
+                    <button class="icon-btn" type="button" aria-label="Editar"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="cell-name">
+                    <div class="avatar">JM</div>
+                    <div><strong>João Mateus</strong><small>joao.mateus@kima.ao</small></div>
+                  </div>
+                </td>
+                <td>Analista Financeiro<span class="cell-sub">Financeiro</span></td>
+                <td><span class="badge badge-warning"><span class="dot"></span>Férias</span></td>
+                <td>
+                  <div class="cell-actions">
+                    <button class="icon-btn" type="button" aria-label="Editar"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span>Mostrando 1–2 de 24</span>
+          <div class="pager">
+            <button type="button" disabled>&lsaquo;</button>
+            <button type="button" class="active">1</button>
+            <button type="button">2</button>
+            <button type="button">&rsaquo;</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Formulários -->
+      <section class="ds-section card" id="formularios">
+        <div class="card-header bordered">
+          <div>
+            <h2 class="card-title">Formulários e Controles</h2>
+            <p class="card-desc">Grade de 2 colunas com validação, segmented control, switch e chips.</p>
+          </div>
+        </div>
+        <form class="form" onsubmit="return false;">
+          <div class="form-grid">
+            <div class="field">
+              <label>Nome completo <span class="req">*</span></label>
+              <input type="text" placeholder="Ex.: Maria Fernandes" />
+              <span class="hint">Como aparece no documento de identificação.</span>
+            </div>
+            <div class="field invalid">
+              <label>E-mail corporativo <span class="req">*</span></label>
+              <input type="email" value="invalido@" />
+              <span class="error">Informe um endereço de e-mail válido.</span>
+            </div>
+            <div class="field">
+              <label>Regime</label>
+              <div class="segmented">
+                <label><input type="radio" name="reg" checked /><span>Presencial</span></label>
+                <label><input type="radio" name="reg" /><span>Híbrido</span></label>
+                <label><input type="radio" name="reg" /><span>Remoto</span></label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Estado do cadastro</label>
+              <div class="switch-row">
+                <label class="switch">
+                  <input type="checkbox" checked />
+                  <span class="track"></span>
+                  <span class="thumb"></span>
+                </label>
+                <span class="switch-label">Colaborador ativo na folha</span>
+              </div>
+            </div>
+            <div class="field span-2">
+              <label>Dias da escala</label>
+              <div class="chip-group">
+                <label class="chip"><input type="checkbox" checked /><span>Seg</span></label>
+                <label class="chip"><input type="checkbox" checked /><span>Ter</span></label>
+                <label class="chip"><input type="checkbox" checked /><span>Qua</span></label>
+                <label class="chip"><input type="checkbox" checked /><span>Qui</span></label>
+                <label class="chip"><input type="checkbox" checked /><span>Sex</span></label>
+                <label class="chip"><input type="checkbox" /><span>Sáb</span></label>
+              </div>
+            </div>
+          </div>
+        </form>
+        <div class="form-actions">
+          <span class="note">Campos com * são obrigatórios.</span>
+          <button class="btn btn-secondary" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="button">Guardar alterações</button>
+        </div>
+      </section>
+
+      <!-- Estado vazio -->
+      <section class="ds-section card" id="feedback">
+        <div class="empty">
+          <div class="empty-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </div>
+          <h3>Nenhum registo encontrado</h3>
+          <p>Ajuste os filtros de busca ou crie um novo item para começar.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="overlay" id="demoModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="dialog">
+    <h2 id="modalTitle">Confirmar ação</h2>
+    <p>Este é o padrão de diálogo modal do Design System Kima RH, usando <code>.overlay</code> e <code>.dialog</code>.</p>
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" type="button" id="closeModalBtn">Cancelar</button>
+      <button class="btn btn-primary" type="button" id="confirmModalBtn">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="demoToast" role="status" aria-live="polite">
+  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+  <span id="toastMsg">Token copiado para a área de transferência.</span>
+</div>
+
+<script>
+  const tokens = [
+    ["--canvas", "#f4f5f9"], ["--surface", "#ffffff"], ["--surface-muted", "#fbfcfe"], ["--rail", "#1e293b"],
+    ["--line", "#e6e8ef"], ["--line-soft", "#f2f4f9"], ["--line-strong", "#d7dce6"],
+    ["--ink", "#0f172a"], ["--body", "#334155"], ["--muted", "#64748b"], ["--subtle", "#94a3b8"], ["--faint", "#a3aec0"],
+    ["--brand", "#7c3aed"], ["--brand-strong", "#6d28d9"], ["--brand-ink", "#5b21b6"], ["--brand-soft", "#f5f3ff"], ["--brand-tint", "#ede9fe"], ["--indigo", "#6366f1"],
+    ["--success", "#10b981"], ["--success-soft", "#ecfdf5"], ["--info", "#3b82f6"], ["--info-soft", "#eff6ff"],
+    ["--warning", "#f59e0b"], ["--warning-soft", "#fffbeb"], ["--danger", "#f43f5e"], ["--danger-soft", "#fff1f2"]
+  ];
+
+  const grid = document.getElementById("swatchGrid");
+  const toast = document.getElementById("demoToast");
+  const toastMsg = document.getElementById("toastMsg");
+  let toastTimer;
+
+  function showToast(text) {
+    toastMsg.textContent = text;
+    toast.classList.add("open");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("open"), 2400);
+  }
+
+  tokens.forEach(([name, hex]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "swatch";
+    btn.innerHTML = `<div class="swatch-color" style="background:${hex};"></div><div class="swatch-meta"><strong>${name}</strong><span>${hex}</span></div>`;
+    btn.addEventListener("click", () => {
+      navigator.clipboard?.writeText(`var(${name})`).catch(() => {});
+      showToast(`Copiado: var(${name}) (${hex})`);
+    });
+    grid.appendChild(btn);
+  });
+
+  const modal = document.getElementById("demoModal");
+  document.getElementById("openModalBtn").addEventListener("click", () => modal.classList.add("open"));
+  document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
+  document.getElementById("confirmModalBtn").addEventListener("click", () => {
+    modal.classList.remove("open");
+    showToast("Ação confirmada no modal.");
+  });
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+  document.getElementById("openToastBtn").addEventListener("click", () => showToast("Notificação de exemplo do Kima RH."));
+</script>
+</body>
+</html>
