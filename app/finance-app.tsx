@@ -4,6 +4,7 @@ import { Fragment, createContext, startTransition, useCallback, useContext, useE
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
+import { ConfirmDialog, ModalShell } from "./modal-shell";
 import {
   APP_PAGE_ROUTES,
   getAccountingViewFromSegments,
@@ -1831,67 +1832,69 @@ function JournalConfigModal({ diaries, diary, onClose, onSave }: { diaries: Acco
     }, diary?.id);
   };
 
-  return typeof document === "undefined" ? null : createPortal(
-    <div className="modal-backdrop journal-config-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="modal journal-config-modal" role="dialog" aria-modal="true" aria-labelledby="journal-config-title">
-        <div className="journal-config-header">
-          <div className="journal-config-heading">
-            <span className="journal-config-mark"><Icon name="receipt" size={18} /></span>
-            <div><span className="eyebrow">CONTABILIDADE · DIÁRIO</span><h2 id="journal-config-title">{diary ? "Editar diário" : "Criar novo diário"}</h2><p>Defina a finalidade, a numeração e como este diário será utilizado.</p></div>
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow="Contabilidade · Diário"
+      title={diary ? "Editar diário" : "Criar novo diário"}
+      subtitle="Defina a finalidade, a numeração e como este diário será utilizado."
+      icon={<Icon name="receipt" size={18} />}
+      size="xl"
+      mobileMode="sheet"
+      className="journal-config-modal"
+      backdropClassName="journal-config-backdrop"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar diário</button>
+        </>
+      }
+    >
+      <div className="journal-config-body">
+        <section className="journal-config-section">
+          <div className="journal-config-section-heading"><span>01</span><div><h3>Identificação</h3><p>Informação para reconhecer e organizar este diário.</p></div></div>
+          <div className="journal-config-grid journal-config-identity-grid">
+            <label className="form-label">Código único *<input value={code} onChange={(event) => { setCode(event.target.value); setError(""); }} placeholder="Ex.: SAL" /><small>Sem espaços; aceita letras, números, hífen e sublinhado.</small></label>
+            <label className="form-label">Nome do diário *<input value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Ex.: Diário de salários" /></label>
           </div>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button>
-        </div>
-        <form onSubmit={submit}>
-          <div className="journal-config-body">
-            <section className="journal-config-section">
-              <div className="journal-config-section-heading"><span>01</span><div><h3>Identificação</h3><p>Informação para reconhecer e organizar este diário.</p></div></div>
-              <div className="journal-config-grid journal-config-identity-grid">
-                <label className="form-label">Código único *<input value={code} onChange={(event) => { setCode(event.target.value); setError(""); }} placeholder="Ex.: SAL" /><small>Sem espaços; aceita letras, números, hífen e sublinhado.</small></label>
-                <label className="form-label">Nome do diário *<input value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Ex.: Diário de salários" /></label>
-              </div>
-              <label className="form-label">Descrição / finalidade *<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Explique para que serve este diário" /></label>
-            </section>
-            <section className="journal-config-section">
-              <div className="journal-config-section-heading"><span>02</span><div><h3>Configuração contabilística</h3><p>Defina o tipo de operações e a sequência dos documentos.</p></div></div>
-              <div className="journal-config-grid">
-                <div className="form-label"><span>Tipo</span><SearchableSelect value={type} onChange={(value) => setType(value as JournalType)} ariaLabel="Tipo de diário" portalMenu options={["Geral", "Caixa", "Bancos", "Compras", "Vendas", "Personalizado"]} /></div>
-                <div className="form-label"><span className="journal-config-label-line">Conta predefinida <small>Opcional</small></span><SearchableSelect value={defaultAccountCode} onChange={setDefaultAccountCode} ariaLabel="Conta predefinida (opcional)" placeholder="Sem conta predefinida" portalMenu options={[{ value: "", label: "Sem conta predefinida" }, ...journalAccounts.filter((account) => account.active && account.postingAllowed).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></div>
-                <label className="form-label">Prefixo documental *<input value={documentPrefix} onChange={(event) => { setDocumentPrefix(event.target.value); setError(""); }} placeholder="Ex.: SAL ou SAL/2026" /></label>
-                <div className="form-label"><span>Frequência da numeração</span><SearchableSelect value={numberingFrequency} onChange={(value) => setNumberingFrequency(value as "Anual" | "Mensal")} ariaLabel="Frequência da numeração" portalMenu options={["Anual", "Mensal"]} /></div>
-              </div>
-              <div className="journal-number-preview">
-                <span className="journal-number-preview-icon"><Icon name="receipt" size={16} /></span>
-                <div><span>PRÓXIMO NÚMERO DE DOCUMENTO</span><small>A sequência é gerada automaticamente pelo diário.</small></div>
-                <strong>{previewNumber}</strong>
-              </div>
-            </section>
-            <section className="journal-config-section">
-              <div className="journal-config-section-heading"><span>03</span><div><h3>Como este diário será utilizado?</h3><p>Escolha a modalidade que melhor representa este diário.</p></div></div>
-              <div className="journal-mode-guidance"><strong>Escolha uma modalidade</strong><span>Ao guardar, a opção não selecionada ficará inativa. Pode alterar esta escolha ao editar o diário.</span></div>
-              <fieldset className="journal-mode-fieldset">
-                <legend>Modalidade do diário</legend>
-                <label className={`journal-mode-option${manualAllowed ? " is-selected" : ""}`}>
-                  <input className="journal-mode-input" type="radio" name="journal-mode" value="manual" checked={manualAllowed} onChange={() => { setJournalMode("manual"); setError(""); }} aria-describedby="journal-manual-mode-description" />
-                  <span className="journal-mode-copy"><strong>Lançamentos manuais</strong><small id="journal-manual-mode-description">Permite criar e contabilizar lançamentos diretamente neste diário.</small></span>
-                  <span className="journal-mode-radio" aria-hidden="true"><span /></span>
-                </label>
-                <label className={`journal-mode-option${automaticAllowed ? " is-selected" : ""}`}>
-                  <input className="journal-mode-input" type="radio" name="journal-mode" value="automatic" checked={automaticAllowed} onChange={() => { setJournalMode("automatic"); setError(""); }} aria-describedby="journal-automatic-mode-description" />
-                  <span className="journal-mode-copy"><strong>Lançamentos automáticos</strong><small id="journal-automatic-mode-description">Permite que operações compatíveis encaminhem movimentos para este diário.</small></span>
-                  <span className="journal-mode-radio" aria-hidden="true"><span /></span>
-                </label>
-              </fieldset>
-            </section>
-            {diary && <div className="account-mapping"><span>Histórico preservado</span><small>A alteração afeta apenas novos lançamentos. Documentos existentes mantêm o nome, código e número originais. Diários com movimentos não podem ser eliminados; desative-os.</small></div>}
+          <label className="form-label">Descrição / finalidade *<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Explique para que serve este diário" /></label>
+        </section>
+        <section className="journal-config-section">
+          <div className="journal-config-section-heading"><span>02</span><div><h3>Configuração contabilística</h3><p>Defina o tipo de operações e a sequência dos documentos.</p></div></div>
+          <div className="journal-config-grid">
+            <div className="form-label"><span>Tipo</span><SearchableSelect value={type} onChange={(value) => setType(value as JournalType)} ariaLabel="Tipo de diário" portalMenu options={["Geral", "Caixa", "Bancos", "Compras", "Vendas", "Personalizado"]} /></div>
+            <div className="form-label"><span className="journal-config-label-line">Conta predefinida <small>Opcional</small></span><SearchableSelect value={defaultAccountCode} onChange={setDefaultAccountCode} ariaLabel="Conta predefinida (opcional)" placeholder="Sem conta predefinida" portalMenu options={[{ value: "", label: "Sem conta predefinida" }, ...journalAccounts.filter((account) => account.active && account.postingAllowed).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></div>
+            <label className="form-label">Prefixo documental *<input value={documentPrefix} onChange={(event) => { setDocumentPrefix(event.target.value); setError(""); }} placeholder="Ex.: SAL ou SAL/2026" /></label>
+            <div className="form-label"><span>Frequência da numeração</span><SearchableSelect value={numberingFrequency} onChange={(value) => setNumberingFrequency(value as "Anual" | "Mensal")} ariaLabel="Frequência da numeração" portalMenu options={["Anual", "Mensal"]} /></div>
           </div>
-          <div className="journal-config-footer">
-            {error && <div className="form-error" role="alert">{error}</div>}
-            <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar diário</button></div>
+          <div className="journal-number-preview">
+            <span className="journal-number-preview-icon"><Icon name="receipt" size={16} /></span>
+            <div><span>PRÓXIMO NÚMERO DE DOCUMENTO</span><small>A sequência é gerada automaticamente pelo diário.</small></div>
+            <strong>{previewNumber}</strong>
           </div>
-        </form>
+        </section>
+        <section className="journal-config-section">
+          <div className="journal-config-section-heading"><span>03</span><div><h3>Como este diário será utilizado?</h3><p>Escolha a modalidade que melhor representa este diário.</p></div></div>
+          <div className="journal-mode-guidance"><strong>Escolha uma modalidade</strong><span>Ao guardar, a opção não selecionada ficará inativa. Pode alterar esta escolha ao editar o diário.</span></div>
+          <fieldset className="journal-mode-fieldset">
+            <legend>Modalidade do diário</legend>
+            <label className={`journal-mode-option${manualAllowed ? " is-selected" : ""}`}>
+              <input className="journal-mode-input" type="radio" name="journal-mode" value="manual" checked={manualAllowed} onChange={() => { setJournalMode("manual"); setError(""); }} aria-describedby="journal-manual-mode-description" />
+              <span className="journal-mode-copy"><strong>Lançamentos manuais</strong><small id="journal-manual-mode-description">Permite criar e contabilizar lançamentos diretamente neste diário.</small></span>
+              <span className="journal-mode-radio" aria-hidden="true"><span /></span>
+            </label>
+            <label className={`journal-mode-option${automaticAllowed ? " is-selected" : ""}`}>
+              <input className="journal-mode-input" type="radio" name="journal-mode" value="automatic" checked={automaticAllowed} onChange={() => { setJournalMode("automatic"); setError(""); }} aria-describedby="journal-automatic-mode-description" />
+              <span className="journal-mode-copy"><strong>Lançamentos automáticos</strong><small id="journal-automatic-mode-description">Permite que operações compatíveis encaminhem movimentos para este diário.</small></span>
+              <span className="journal-mode-radio" aria-hidden="true"><span /></span>
+            </label>
+          </fieldset>
+        </section>
+        {diary && <div className="account-mapping"><span>Histórico preservado</span><small>A alteração afeta apenas novos lançamentos. Documentos existentes mantêm o nome, código e número originais. Diários com movimentos não podem ser eliminados; desative-os.</small></div>}
       </div>
-    </div>,
-    document.body,
+    </ModalShell>
   );
 }
 
@@ -2085,72 +2088,88 @@ function JournalEntryModal({ userId, teamId, entries, diaries, draft, initialDat
     onClose();
   };
 
-  return typeof document === "undefined" ? null : createPortal(<div className="modal-backdrop journal-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="modal journal-modal" role="dialog" aria-modal="true" aria-labelledby="journal-modal-title">
-      <div className="modal-header"><div><span className="eyebrow">CONTABILIDADE · PGC · MANUAL</span><h2 id="journal-modal-title">{draft ? "Editar rascunho" : "Novo lançamento"}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-      <ol className="journal-steps" aria-label="Passos do lançamento">
-        {journalSteps.map((label, index) => <li key={label} className={`journal-step${index === step ? " active" : ""}${index < step ? " done" : ""}`}>
-          <button type="button" onClick={() => goToStep(index)} aria-current={index === step ? "step" : undefined}>
-            <span className="journal-step-dot">{index < step ? <Icon name="check" size={12} /> : index + 1}</span>
-            <span className="journal-step-label">{label}</span>
-          </button>
-        </li>)}
-      </ol>
-      <form onSubmit={submit}>
-        {step === 0 && <section className="journal-form-section">
-          <div className="journal-section-heading"><strong>Dados do lançamento</strong><span>Campos com * são obrigatórios para contabilizar</span></div>
-          <div className="journal-form-meta">
-            <div className="form-label"><span>Data *</span><FinanceDatePicker value={date} minDate={openPeriodStart} maxDate={openPeriodEnd} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data do lançamento" /></div>
-            <div className="form-label"><span>Diário *</span><SearchableSelect value={journalId} onChange={(value) => { setJournalId(value); setError(""); }} ariaLabel="Diário do lançamento" portalMenu options={[{ value: "", label: "Selecionar diário ativo" }, ...(draftJournalAvailable && selectedJournal ? [{ value: selectedJournal.id, label: `${selectedJournal.code} · ${selectedJournal.name} (inativo ou não manual)`, disabled: true }] : []), ...availableJournals.map((journal) => ({ value: journal.id, label: `${journal.code} · ${journal.name}` }))]} /></div>
-            <label className="form-label">Número do lançamento<input value={documentNumber} placeholder="Selecione um diário" readOnly aria-readonly="true" /><small className="field-hint">Gerado pelo diário · {selectedJournal?.numberingFrequency ?? "Numeração pendente"}</small></label>
-          </div>
-          {selectedJournal?.defaultAccountCode && <div className="journal-default-account">Conta predefinida do diário: <strong>{selectedJournal.defaultAccountCode} · {journalAccounts.find((account) => account.code === selectedJournal.defaultAccountCode)?.name ?? "Conta"}</strong></div>}
-          <label className="form-label">Descrição *<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Descreva a operação contabilística..." autoFocus /></label>
-          <div className="journal-form-meta journal-document-grid"><label className="form-label">Documento de origem<input value={sourceDocument} onChange={(event) => setSourceDocument(event.target.value)} placeholder="Ex.: FT 001/2026 (opcional)" /></label><label className="form-label">Referência<input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Referência interna ou externa (opcional)" /></label></div>
-          <div className="journal-attachment-row"><label className="form-label journal-attachment-label">Anexo (opcional)<span className="journal-file-control"><input className="journal-file-input" aria-label="Selecionar ficheiro de anexo" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" disabled={uploadingAttachment} onChange={async (event) => {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            setUploadingAttachment(true);
-            setError("");
-            try {
-              const uploaded = await uploadAttachment(file, userId, teamId);
-              if (attachmentFileId) await deleteAttachment(attachmentFileId).catch(() => undefined);
-              setAttachmentName(uploaded.fileName);
-              setAttachmentFileId(uploaded.fileId);
-            } catch (uploadError) {
-              console.error("Erro ao enviar anexo para o Appwrite Storage.", uploadError);
-              setError("Não foi possível enviar o anexo para o Appwrite Storage.");
-            } finally {
-              setUploadingAttachment(false);
-              event.target.value = "";
-            }
-          }} /><span className="journal-file-prompt"><span className="journal-file-icon"><Icon name="receipt" size={15} /></span><span><strong>{uploadingAttachment ? "A enviar anexo..." : "Selecionar ficheiro"}</strong><small>PDF, PNG, JPG ou WEBP</small></span><span className="journal-file-action">{uploadingAttachment ? "Aguarde" : "Procurar"}</span></span></span></label>{!uploadingAttachment && attachmentName && <span className="attachment-name"><Icon name="receipt" size={14} /> {attachmentFileId ? <a href={getAttachmentViewUrl(attachmentFileId)} target="_blank" rel="noreferrer">{attachmentName}</a> : attachmentName}<button type="button" aria-label="Remover anexo" onClick={() => {
-            if (attachmentFileId) deleteAttachment(attachmentFileId).catch(() => undefined);
-            setAttachmentName("");
-            setAttachmentFileId("");
-          }}>×</button></span>}</div>
-          <div className="form-label journal-template-label"><span>Modelo de lançamento (opcional)</span><SearchableSelect value={templateId} onChange={applyTemplate} ariaLabel="Modelo de lançamento" portalMenu options={[{ value: "", label: "Escolher um modelo para sugerir contas" }, ...journalTemplates.map((template) => ({ value: template.id, label: template.name }))]} /><small className="field-hint">Os modelos preenchem contas sugeridas. Confirme as contas e valores antes de contabilizar.</small></div>
-        </section>}
-        {step === 1 && <section className="journal-form-section">
-          <div className="journal-section-heading"><strong>Linhas do lançamento</strong><span>Adicione as contas e indique os valores correspondentes</span></div>
-          <div className="journal-line-head"><span>CONTA CONTABILÍSTICA</span><span>DÉBITO (AOA)</span><span>CRÉDITO (AOA)</span><span /></div>
-          <div className="journal-lines">{lines.map((line, index) => <div className="journal-line-card" key={line.id}>
-            <div className="journal-line"><JournalAccountPicker lineId={line.id} lineNumber={index + 1} selectedCode={line.accountCode} journal={selectedJournal} description={`${description} ${line.description ?? ""}`} entries={entries} isOpen={openPickerId === line.id} onToggle={(id) => setOpenPickerId((current) => current === id ? null : id)} onSelect={(code) => { updateLine(line.id, "accountCode", code); setOpenPickerId(null); }} /><label className="journal-amount-field"><span>Débito (AOA)</span><input aria-label={`Débito da linha ${index + 1}`} inputMode="decimal" value={line.debit} onChange={(event) => updateLine(line.id, "debit", event.target.value)} placeholder="0,00" /></label><label className="journal-amount-field"><span>Crédito (AOA)</span><input aria-label={`Crédito da linha ${index + 1}`} inputMode="decimal" value={line.credit} onChange={(event) => updateLine(line.id, "credit", event.target.value)} placeholder="0,00" /></label><button type="button" className="icon-button journal-remove" aria-label={`Remover linha ${index + 1}`} disabled={lines.length <= 2} onClick={() => setLines((current) => current.filter((item) => item.id !== line.id))}><Icon name="close" size={15} /></button></div>
-            <div className="journal-line-details"><label><span>Descrição da linha</span><input aria-label={`Descrição da linha ${index + 1}`} value={line.description ?? ""} onChange={(event) => updateLine(line.id, "description", event.target.value)} placeholder="Opcional" /></label><label><span>Centro de custo</span><input aria-label={`Centro de custo da linha ${index + 1}`} value={line.costCenter ?? ""} onChange={(event) => updateLine(line.id, "costCenter", event.target.value)} placeholder="Opcional" /></label><label><span>Cliente/Fornecedor</span><input aria-label={`Cliente ou fornecedor da linha ${index + 1}`} value={line.counterparty ?? ""} onChange={(event) => updateLine(line.id, "counterparty", event.target.value)} placeholder="Opcional" /></label></div>
-          </div>)}</div>
-          <button type="button" className="text-button journal-add-line" onClick={() => setLines((current) => [...current, { id: `draft-${++lineSequence.current}`, accountCode: "", debit: "", credit: "", description: "", costCenter: "", counterparty: "" }])}><Icon name="plus" size={14} /> Adicionar linha</button>
-        </section>}
-        {step === 2 && <section className="journal-form-section journal-validation-section">
-          <div className="journal-section-heading"><strong>Resumo e validação</strong><span>Exercício aberto: {openPeriodStart.split("-").reverse().join("/")} – {openPeriodEnd.split("-").reverse().join("/")}</span></div>
-          <div className="journal-review-meta"><div><span>Data</span><strong>{date ? date.split("-").reverse().join("/") : "—"}</strong></div><div><span>Diário</span><strong>{selectedJournal ? `${selectedJournal.code} · ${selectedJournal.name}` : "—"}</strong></div><div><span>Descrição</span><strong>{description.trim() || "—"}</strong></div><button type="button" className="button button-small button-outline" onClick={() => goToStep(0)}>Revisar dados</button></div>
-          <div className="journal-totals"><div><span>Total de débitos</span><strong>{currencyExact(debitTotal)}</strong></div><div><span>Total de créditos</span><strong>{currencyExact(creditTotal)}</strong></div><div><span>Diferença</span><strong>{currencyExact(Math.abs(debitTotal - creditTotal))}</strong></div><small className={isBalanced && validDate ? "journal-balanced" : "journal-unbalanced"}>{isBalanced && validDate ? "Lançamento equilibrado e pronto para contabilizar" : dateError ?? "Preencha as contas e os valores para validar o lançamento"}</small></div>
-          <p className="journal-demo-note">Os anexos são guardados no Appwrite Storage.</p>
-        </section>}
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <div className="modal-actions journal-modal-actions"><span className="journal-step-progress">Passo {step + 1} de {journalSteps.length}</span><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="button" className="button button-outline" onClick={saveDraft}>Guardar rascunho</button>{step > 0 && <button type="button" className="button button-outline" onClick={() => goToStep(step - 1)}>Voltar</button>}{step < journalSteps.length - 1 ? <button type="button" className="button button-primary" onClick={() => goToStep(step + 1)}>Continuar</button> : <button type="submit" className="button button-primary" disabled={!isBalanced || !validDate || !selectedJournal?.active || !selectedJournal.manualAllowed}><Icon name="check" size={16} /> Validar e contabilizar</button>}</div>
-      </form>
-    </div>
-  </div>, document.body);
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow="Contabilidade · PGC · Manual"
+      title={draft ? "Editar rascunho" : "Novo lançamento"}
+      size="wizard"
+      mobileMode="fullscreen"
+      className="journal-modal"
+      backdropClassName="journal-modal-backdrop"
+      onSubmit={submit}
+      headerExtra={
+        <ol className="journal-steps" aria-label="Passos do lançamento">
+          {journalSteps.map((label, index) => <li key={label} className={`journal-step${index === step ? " active" : ""}${index < step ? " done" : ""}`}>
+            <button type="button" onClick={() => goToStep(index)} aria-current={index === step ? "step" : undefined}>
+              <span className="journal-step-dot">{index < step ? <Icon name="check" size={12} /> : index + 1}</span>
+              <span className="journal-step-label">{label}</span>
+            </button>
+          </li>)}
+        </ol>
+      }
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <span className="journal-step-progress">Passo {step + 1} de {journalSteps.length}</span>
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="button" className="button button-outline" onClick={saveDraft}>Guardar rascunho</button>
+          {step > 0 && <button type="button" className="button button-outline" onClick={() => goToStep(step - 1)}>Voltar</button>}
+          {step < journalSteps.length - 1 ? <button type="button" className="button button-primary" onClick={() => goToStep(step + 1)}>Continuar</button> : <button type="submit" className="button button-primary" disabled={!isBalanced || !validDate || !selectedJournal?.active || !selectedJournal.manualAllowed}><Icon name="check" size={16} /> Validar e contabilizar</button>}
+        </>
+      }
+    >
+      {step === 0 && <section className="journal-form-section">
+        <div className="journal-section-heading"><strong>Dados do lançamento</strong><span>Campos com * são obrigatórios para contabilizar</span></div>
+        <div className="journal-form-meta">
+          <div className="form-label"><span>Data *</span><FinanceDatePicker value={date} minDate={openPeriodStart} maxDate={openPeriodEnd} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data do lançamento" /></div>
+          <div className="form-label"><span>Diário *</span><SearchableSelect value={journalId} onChange={(value) => { setJournalId(value); setError(""); }} ariaLabel="Diário do lançamento" portalMenu options={[{ value: "", label: "Selecionar diário ativo" }, ...(draftJournalAvailable && selectedJournal ? [{ value: selectedJournal.id, label: `${selectedJournal.code} · ${selectedJournal.name} (inativo ou não manual)`, disabled: true }] : []), ...availableJournals.map((journal) => ({ value: journal.id, label: `${journal.code} · ${journal.name}` }))]} /></div>
+          <label className="form-label">Número do lançamento<input value={documentNumber} placeholder="Selecione um diário" readOnly aria-readonly="true" /><small className="field-hint">Gerado pelo diário · {selectedJournal?.numberingFrequency ?? "Numeração pendente"}</small></label>
+        </div>
+        {selectedJournal?.defaultAccountCode && <div className="journal-default-account">Conta predefinida do diário: <strong>{selectedJournal.defaultAccountCode} · {journalAccounts.find((account) => account.code === selectedJournal.defaultAccountCode)?.name ?? "Conta"}</strong></div>}
+        <label className="form-label">Descrição *<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Descreva a operação contabilística..." autoFocus /></label>
+        <div className="journal-form-meta journal-document-grid"><label className="form-label">Documento de origem<input value={sourceDocument} onChange={(event) => setSourceDocument(event.target.value)} placeholder="Ex.: FT 001/2026 (opcional)" /></label><label className="form-label">Referência<input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Referência interna ou externa (opcional)" /></label></div>
+        <div className="journal-attachment-row"><label className="form-label journal-attachment-label">Anexo (opcional)<span className="journal-file-control"><input className="journal-file-input" aria-label="Selecionar ficheiro de anexo" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" disabled={uploadingAttachment} onChange={async (event) => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          setUploadingAttachment(true);
+          setError("");
+          try {
+            const uploaded = await uploadAttachment(file, userId, teamId);
+            if (attachmentFileId) await deleteAttachment(attachmentFileId).catch(() => undefined);
+            setAttachmentName(uploaded.fileName);
+            setAttachmentFileId(uploaded.fileId);
+          } catch (uploadError) {
+            console.error("Erro ao enviar anexo para o Appwrite Storage.", uploadError);
+            setError("Não foi possível enviar o anexo para o Appwrite Storage.");
+          } finally {
+            setUploadingAttachment(false);
+            event.target.value = "";
+          }
+        }} /><span className="journal-file-prompt"><span className="journal-file-icon"><Icon name="receipt" size={15} /></span><span><strong>{uploadingAttachment ? "A enviar anexo..." : "Selecionar ficheiro"}</strong><small>PDF, PNG, JPG ou WEBP</small></span><span className="journal-file-action">{uploadingAttachment ? "Aguarde" : "Procurar"}</span></span></span></label>{!uploadingAttachment && attachmentName && <span className="attachment-name"><Icon name="receipt" size={14} /> {attachmentFileId ? <a href={getAttachmentViewUrl(attachmentFileId)} target="_blank" rel="noreferrer">{attachmentName}</a> : attachmentName}<button type="button" aria-label="Remover anexo" onClick={() => {
+          if (attachmentFileId) deleteAttachment(attachmentFileId).catch(() => undefined);
+          setAttachmentName("");
+          setAttachmentFileId("");
+        }}>×</button></span>}</div>
+        <div className="form-label journal-template-label"><span>Modelo de lançamento (opcional)</span><SearchableSelect value={templateId} onChange={applyTemplate} ariaLabel="Modelo de lançamento" portalMenu options={[{ value: "", label: "Escolher um modelo para sugerir contas" }, ...journalTemplates.map((template) => ({ value: template.id, label: template.name }))]} /><small className="field-hint">Os modelos preenchem contas sugeridas. Confirme as contas e valores antes de contabilizar.</small></div>
+      </section>}
+      {step === 1 && <section className="journal-form-section">
+        <div className="journal-section-heading"><strong>Linhas do lançamento</strong><span>Adicione as contas e indique os valores correspondentes</span></div>
+        <div className="journal-line-head"><span>CONTA CONTABILÍSTICA</span><span>DÉBITO (AOA)</span><span>CRÉDITO (AOA)</span><span /></div>
+        <div className="journal-lines">{lines.map((line, index) => <div className="journal-line-card" key={line.id}>
+          <div className="journal-line"><JournalAccountPicker lineId={line.id} lineNumber={index + 1} selectedCode={line.accountCode} journal={selectedJournal} description={`${description} ${line.description ?? ""}`} entries={entries} isOpen={openPickerId === line.id} onToggle={(id) => setOpenPickerId((current) => current === id ? null : id)} onSelect={(code) => { updateLine(line.id, "accountCode", code); setOpenPickerId(null); }} /><label className="journal-amount-field"><span>Débito (AOA)</span><input aria-label={`Débito da linha ${index + 1}`} inputMode="decimal" value={line.debit} onChange={(event) => updateLine(line.id, "debit", event.target.value)} placeholder="0,00" /></label><label className="journal-amount-field"><span>Crédito (AOA)</span><input aria-label={`Crédito da linha ${index + 1}`} inputMode="decimal" value={line.credit} onChange={(event) => updateLine(line.id, "credit", event.target.value)} placeholder="0,00" /></label><button type="button" className="icon-button journal-remove" aria-label={`Remover linha ${index + 1}`} disabled={lines.length <= 2} onClick={() => setLines((current) => current.filter((item) => item.id !== line.id))}><Icon name="close" size={15} /></button></div>
+          <div className="journal-line-details"><label><span>Descrição da linha</span><input aria-label={`Descrição da linha ${index + 1}`} value={line.description ?? ""} onChange={(event) => updateLine(line.id, "description", event.target.value)} placeholder="Opcional" /></label><label><span>Centro de custo</span><input aria-label={`Centro de custo da linha ${index + 1}`} value={line.costCenter ?? ""} onChange={(event) => updateLine(line.id, "costCenter", event.target.value)} placeholder="Opcional" /></label><label><span>Cliente/Fornecedor</span><input aria-label={`Cliente ou fornecedor da linha ${index + 1}`} value={line.counterparty ?? ""} onChange={(event) => updateLine(line.id, "counterparty", event.target.value)} placeholder="Opcional" /></label></div>
+        </div>)}</div>
+        <button type="button" className="text-button journal-add-line" onClick={() => setLines((current) => [...current, { id: `draft-${++lineSequence.current}`, accountCode: "", debit: "", credit: "", description: "", costCenter: "", counterparty: "" }])}><Icon name="plus" size={14} /> Adicionar linha</button>
+      </section>}
+      {step === 2 && <section className="journal-form-section journal-validation-section">
+        <div className="journal-section-heading"><strong>Resumo e validação</strong><span>Exercício aberto: {openPeriodStart.split("-").reverse().join("/")} – {openPeriodEnd.split("-").reverse().join("/")}</span></div>
+        <div className="journal-review-meta"><div><span>Data</span><strong>{date ? date.split("-").reverse().join("/") : "—"}</strong></div><div><span>Diário</span><strong>{selectedJournal ? `${selectedJournal.code} · ${selectedJournal.name}` : "—"}</strong></div><div><span>Descrição</span><strong>{description.trim() || "—"}</strong></div><button type="button" className="button button-small button-outline" onClick={() => goToStep(0)}>Revisar dados</button></div>
+        <div className="journal-totals"><div><span>Total de débitos</span><strong>{currencyExact(debitTotal)}</strong></div><div><span>Total de créditos</span><strong>{currencyExact(creditTotal)}</strong></div><div><span>Diferença</span><strong>{currencyExact(Math.abs(debitTotal - creditTotal))}</strong></div><small className={isBalanced && validDate ? "journal-balanced" : "journal-unbalanced"}>{isBalanced && validDate ? "Lançamento equilibrado e pronto para contabilizar" : dateError ?? "Preencha as contas e os valores para validar o lançamento"}</small></div>
+        <p className="journal-demo-note">Os anexos são guardados no Appwrite Storage.</p>
+      </section>}
+    </ModalShell>
+  );
 }
 
 function JournalManagement({ diaries, entries, onSaveDiary, onToggleDiary }: { diaries: AccountingJournal[]; entries: JournalEntry[]; onSaveDiary: (journal: AccountingJournalPayload, diaryId?: string) => void; onToggleDiary: (diaryId: string) => void }) {
@@ -2672,7 +2691,34 @@ function AccountingPage({ userId, teamId, journalEntries, diaries, accounting, v
     </section>
     </div>
     {modalOpen && <JournalEntryModal userId={userId} teamId={teamId} entries={journalEntries} diaries={diaries} draft={editingDraft} initialDate={newEntryInitialDate} accounting={accounting} onClose={() => { setModalOpen(false); setEditingDraft(null); setNewEntryInitialDate(undefined); }} onSave={(entry, draftId) => { const error = onSaveJournal(entry, draftId); if (!error) setJournalHistoryPage(1); return error; }} />}
-    {entryToReverse && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEntryToReverse(null); }}><div className="modal reversal-modal" role="dialog" aria-modal="true" aria-labelledby="reverse-title"><div className="modal-header"><div><span className="eyebrow">CONTABILIDADE · ESTORNO</span><h2 id="reverse-title">Confirmar estorno</h2></div><button type="button" className="icon-button" onClick={() => setEntryToReverse(null)} aria-label="Fechar"><Icon name="close" size={20} /></button></div><p>Será criado um novo lançamento no diário <strong>{entryToReverse.journal}</strong>, com débitos e créditos invertidos, para <strong>{formatNumber(entryToReverse)} · {entryToReverse.description}</strong>. O original será mantido no histórico.</p>{reverseError && <div className="form-error">{reverseError}</div>}<div className="modal-actions"><button className="button button-outline" onClick={() => setEntryToReverse(null)}>Cancelar</button><button className="button button-primary" onClick={() => { const error = onReverseJournal(entryToReverse.id); if (error) { setReverseError(error); return; } setJournalHistoryPage(1); setEntryToReverse(null); }}>Confirmar estorno</button></div></div></div>}
+    {entryToReverse && (
+      <ConfirmDialog
+        onClose={() => {
+          setEntryToReverse(null);
+          setReverseError("");
+        }}
+        eyebrow="Contabilidade · Estorno"
+        title="Confirmar estorno"
+        variant="warning"
+        confirmLabel="Confirmar estorno"
+        error={reverseError}
+        description={
+          <p>
+            Será criado um novo lançamento no diário <strong>{entryToReverse.journal}</strong>, com débitos e créditos invertidos, para{" "}
+            <strong>{formatNumber(entryToReverse)} · {entryToReverse.description}</strong>. O original será mantido no histórico.
+          </p>
+        }
+        onConfirm={() => {
+          const error = onReverseJournal(entryToReverse.id);
+          if (error) {
+            setReverseError(error);
+            return;
+          }
+          setJournalHistoryPage(1);
+          setEntryToReverse(null);
+        }}
+      />
+    )}
   </>;
 }
 
@@ -2730,10 +2776,25 @@ function FinanceAccountModal({ account, onClose, onSave }: { account: FinanceAcc
     if (result) setError(result);
   };
 
-  return <div className="modal-backdrop finance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal finance-modal finance-account-modal" role="dialog" aria-modal="true" aria-labelledby="finance-account-title">
-    <div className="modal-header"><div><span className="eyebrow">TESOURARIA · CONTAS</span><h2 id="finance-account-title">{account ? "Editar conta financeira" : "Adicionar conta financeira"}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-    <form onSubmit={submit}>
-      <div className="finance-form-grid"><label className="form-label">Tipo<SearchableSelect className="finance-modern-select" value={kind} onChange={(value) => { const nextKind = value as "Banco" | "Caixa"; setKind(nextKind); setLedgerAccountCode(nextKind === "Caixa" ? "4.2" : "4.1"); setError(""); }} ariaLabel="Tipo de conta financeira" options={["Banco", "Caixa"]} /></label><label className="form-label">Moeda<input value="AOA" readOnly /></label></div>
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow="Tesouraria · Contas"
+      title={account ? "Editar conta financeira" : "Adicionar conta financeira"}
+      size="lg"
+      mobileMode="sheet"
+      className="finance-modal finance-account-modal"
+      backdropClassName="finance-modal-backdrop"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="check" size={16} /> {account ? "Guardar alterações" : "Guardar conta"}</button>
+        </>
+      }
+    >
+      <div className="finance-form-grid"><label className="form-label">Tipo<SearchableSelect className="finance-modern-select" value={kind} onChange={(value) => { const nextKind = value as "Banco" | "Caixa"; setKind(nextKind); setLedgerAccountCode(nextKind === "Caixa" ? "4.2" : "4.1"); setError(""); }} ariaLabel="Tipo de conta financeira" portalMenu options={["Banco", "Caixa"]} /></label><label className="form-label">Moeda<input value="AOA" readOnly /></label></div>
       <div className="finance-form-grid finance-account-details-grid">
         <label className="form-label">Nome da conta<input value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Ex.: Conta empresarial BFA" /></label>
         {kind === "Banco" && <>
@@ -2743,14 +2804,12 @@ function FinanceAccountModal({ account, onClose, onSave }: { account: FinanceAcc
         </>}
       </div>
       <div className="finance-form-grid finance-account-settings-grid">
-        <label className="form-label">Conta contabilística · PGC<SearchableSelect value={ledgerAccountCode} onChange={(next) => { setLedgerAccountCode(next); setError(""); }} ariaLabel="Conta contabilística PGC" options={journalAccounts.filter((item) => item.classCode === "4" && item.active && item.postingAllowed).map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
-        <label className="form-label">Estado<SearchableSelect className="finance-modern-select" value={active ? "Ativa" : "Inativa"} onChange={(value) => setActive(value === "Ativa")} ariaLabel="Estado da conta financeira" options={["Ativa", "Inativa"]} /></label>
+        <label className="form-label">Conta contabilística · PGC<SearchableSelect value={ledgerAccountCode} onChange={(next) => { setLedgerAccountCode(next); setError(""); }} ariaLabel="Conta contabilística PGC" portalMenu options={journalAccounts.filter((item) => item.classCode === "4" && item.active && item.postingAllowed).map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
+        <label className="form-label">Estado<SearchableSelect className="finance-modern-select" value={active ? "Ativa" : "Inativa"} onChange={(value) => setActive(value === "Ativa")} ariaLabel="Estado da conta financeira" portalMenu options={["Ativa", "Inativa"]} /></label>
       </div>
-      {account ? <div className="finance-opening-readonly">Saldo contabilístico atual <strong>{currency(account.balance)}</strong><small>O saldo é alterado por movimentos; não pode ser editado diretamente.</small></div> : <><div className="finance-form-grid"><label className="form-label">Saldo inicial (AOA)<input inputMode="decimal" value={openingBalance} onChange={(event) => { setOpeningBalance(event.target.value); setError(""); }} placeholder="0,00" /></label><label className="form-label">Data do saldo inicial<FinanceDatePicker value={openingDate} onChange={(value) => { setOpeningDate(value); setError(""); }} ariaLabel="Data do saldo inicial" /></label></div><label className="form-label finance-account-counterpart">Conta de contrapartida do saldo inicial<SearchableSelect value={openingCounterAccountCode} onChange={(next) => { setOpeningCounterAccountCode(next); setError(""); }} ariaLabel="Conta de contrapartida do saldo inicial" options={journalAccounts.filter((item) => item.active && item.postingAllowed && item.code !== ledgerAccountCode && item.classCode !== "4" && item.classCode !== "6" && item.classCode !== "7").map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /><small className="field-hint">O saldo inicial gera um lançamento equilibrado entre a conta financeira e esta contrapartida.</small></label></>}
-      {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> {account ? "Guardar alterações" : "Guardar conta"}</button></div>
-    </form>
-  </div></div>;
+      {account ? <div className="finance-opening-readonly">Saldo contabilístico atual <strong>{currency(account.balance)}</strong><small>O saldo é alterado por movimentos; não pode ser editado diretamente.</small></div> : <><div className="finance-form-grid"><label className="form-label">Saldo inicial (AOA)<input inputMode="decimal" value={openingBalance} onChange={(event) => { setOpeningBalance(event.target.value); setError(""); }} placeholder="0,00" /></label><label className="form-label">Data do saldo inicial<FinanceDatePicker value={openingDate} onChange={(value) => { setOpeningDate(value); setError(""); }} ariaLabel="Data do saldo inicial" /></label></div><label className="form-label finance-account-counterpart">Conta de contrapartida do saldo inicial<SearchableSelect value={openingCounterAccountCode} onChange={(next) => { setOpeningCounterAccountCode(next); setError(""); }} ariaLabel="Conta de contrapartida do saldo inicial" portalMenu options={journalAccounts.filter((item) => item.active && item.postingAllowed && item.code !== ledgerAccountCode && item.classCode !== "4" && item.classCode !== "6" && item.classCode !== "7").map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /><small className="field-hint">O saldo inicial gera um lançamento equilibrado entre a conta financeira e esta contrapartida.</small></label></>}
+    </ModalShell>
+  );
 }
 
 function FinanceTransferModal({ accounts, onClose, onTransfer }: { accounts: FinanceAccount[]; onClose: () => void; onTransfer: (sourceId: string, destinationId: string, amount: number, description: string, date: string, operationId: string) => string | null }) {
@@ -2779,20 +2838,33 @@ function FinanceTransferModal({ accounts, onClose, onTransfer }: { accounts: Fin
     onClose();
   };
 
-  return <div className="modal-backdrop finance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal finance-modal finance-transfer-modal" role="dialog" aria-modal="true" aria-labelledby="finance-transfer-title">
-    <div className="modal-header"><div><span className="eyebrow">TESOURARIA · MOVIMENTO INTERNO</span><h2 id="finance-transfer-title">Transferir entre contas</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-    <form onSubmit={submit}>
-      <label className="form-label finance-transfer-source">Conta de origem<SearchableSelect value={sourceId} onChange={(next) => { setSourceId(next); setError(""); }} ariaLabel="Conta de origem" options={accounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
-      <label className="form-label finance-transfer-destination">Conta de destino<SearchableSelect value={destinationId} onChange={(next) => { setDestinationId(next); setError(""); }} ariaLabel="Conta de destino" options={accounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow="Tesouraria · Movimento interno"
+      title="Transferir entre contas"
+      size="lg"
+      mobileMode="sheet"
+      className="finance-modal finance-transfer-modal"
+      backdropClassName="finance-modal-backdrop"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="arrows" size={16} /> Confirmar transferência</button>
+        </>
+      }
+    >
+      <label className="form-label finance-transfer-source">Conta de origem<SearchableSelect value={sourceId} onChange={(next) => { setSourceId(next); setError(""); }} ariaLabel="Conta de origem" portalMenu options={accounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
+      <label className="form-label finance-transfer-destination">Conta de destino<SearchableSelect value={destinationId} onChange={(next) => { setDestinationId(next); setError(""); }} ariaLabel="Conta de destino" portalMenu options={accounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
       <label className="form-label finance-transfer-amount">Valor da transferência (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label>
       <label className="form-label finance-transfer-date">Data<FinanceDatePicker value={date} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data da transferência" /></label>
       <label className="form-label finance-transfer-description">Descrição<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} /></label>
       {parsedAmount !== null && parsedAmount > 0 && <div className="finance-transfer-preview"><span>Saída de {source?.name ?? "origem"} <strong className="expense-amount">− {currencyExact(parsedAmount)}</strong></span><span>Entrada em {destination?.name ?? "destino"} <strong className="income-amount">+ {currencyExact(parsedAmount)}</strong></span></div>}
       <p className="finance-modal-note">A transferência gera movimentos emparelhados e um lançamento entre contas. Não representa receita ou despesa.</p>
-      {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="arrows" size={16} /> Confirmar transferência</button></div>
-    </form>
-  </div></div>;
+    </ModalShell>
+  );
 }
 
 function FinanceSettlementModal({ due, accounts, onClose, onSettle }: { due: FinanceDue; accounts: FinanceAccount[]; onClose: () => void; onSettle: (dueId: string, accountId: string, amount: number, date: string, operationId: string) => string | null }) {
@@ -2818,18 +2890,31 @@ function FinanceSettlementModal({ due, accounts, onClose, onSettle }: { due: Fin
     onClose();
   };
 
-  return <div className="modal-backdrop finance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal finance-modal finance-settlement-modal" role="dialog" aria-modal="true" aria-labelledby="finance-settlement-title">
-    <div className="modal-header"><div><span className="eyebrow">TESOURARIA · {isPayable ? "PAGAMENTO" : "RECEBIMENTO"}</span><h2 id="finance-settlement-title">{title}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-    <div className="finance-settlement-summary"><strong>{due.title} · {due.documentNumber}</strong><span>Referência interna · {due.internalNumber ?? "—"}</span><span>{due.counterparty} · Vencimento {due.dueDate.split("-").reverse().join("/")}</span><span>Valor original {currencyExact(due.amount)} · Já liquidado {currencyExact(due.paidAmount)}</span><b className={isPayable ? "expense-amount" : "income-amount"}>Pendente {currencyExact(remaining)}</b></div>
-    <form onSubmit={submit}>
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow={`Tesouraria · ${isPayable ? "Pagamento" : "Recebimento"}`}
+      title={title}
+      size="lg"
+      mobileMode="sheet"
+      className="finance-modal finance-settlement-modal"
+      backdropClassName="finance-modal-backdrop"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="check" size={16} /> Confirmar {isPayable ? "pagamento" : "recebimento"}</button>
+        </>
+      }
+    >
+      <div className="finance-settlement-summary"><strong>{due.title} · {due.documentNumber}</strong><span>Referência interna · {due.internalNumber ?? "—"}</span><span>{due.counterparty} · Vencimento {due.dueDate.split("-").reverse().join("/")}</span><span>Valor original {currencyExact(due.amount)} · Já liquidado {currencyExact(due.paidAmount)}</span><b className={isPayable ? "expense-amount" : "income-amount"}>Pendente {currencyExact(remaining)}</b></div>
       <label className="form-label finance-settlement-amount">Valor a {isPayable ? "pagar" : "receber"} (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label>
       <label className="form-label finance-settlement-date">Data do movimento<FinanceDatePicker value={date} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data do movimento" /></label>
-      <label className="form-label finance-settlement-account">Conta {isPayable ? "de saída" : "de entrada"}<SearchableSelect value={accountId} onChange={(next) => { setAccountId(next); setError(""); }} ariaLabel="Conta do movimento" options={activeAccounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
+      <label className="form-label finance-settlement-account">Conta {isPayable ? "de saída" : "de entrada"}<SearchableSelect value={accountId} onChange={(next) => { setAccountId(next); setError(""); }} ariaLabel="Conta do movimento" portalMenu options={activeAccounts.map((account) => ({ value: account.id, label: `${account.name} · ${currency(account.balance)}` }))} /></label>
       <p className="finance-modal-note">A liquidação regista apenas o movimento financeiro e baixa a conta de {isPayable ? "fornecedores" : "clientes"}; não reconhece novamente o gasto ou rendimento.</p>
-      {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Confirmar {isPayable ? "pagamento" : "recebimento"}</button></div>
-    </form>
-  </div></div>;
+    </ModalShell>
+  );
 }
 
 type FinanceDueDraft = {
@@ -2872,19 +2957,32 @@ function FinanceDueModal({ direction, contacts, initialCounterparty = "", onClos
     if (result) setError(result);
   };
 
-  return <div className="modal-backdrop finance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal finance-modal finance-due-create-modal" role="dialog" aria-modal="true" aria-labelledby="finance-due-create-title">
-    <div className="modal-header"><div><span className="eyebrow">TESOURARIA · {isReceivable ? "CLIENTES" : "FORNECEDORES"}</span><h2 id="finance-due-create-title">{isReceivable ? "Registar valor a receber" : "Registar obrigação a pagar"}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-    <form onSubmit={submit}>
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow={`Tesouraria · ${isReceivable ? "Clientes" : "Fornecedores"}`}
+      title={isReceivable ? "Registar valor a receber" : "Registar obrigação a pagar"}
+      size="lg"
+      mobileMode="sheet"
+      className="finance-modal finance-due-create-modal"
+      backdropClassName="finance-modal-backdrop"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="check" size={16} /> Registar documento</button>
+        </>
+      }
+    >
       <div className="finance-form-grid"><label className="form-label">Número do documento de origem *<input value={documentNumber} onChange={(event) => { setDocumentNumber(event.target.value); setError(""); }} placeholder={isReceivable ? "Ex.: FT 2026-001" : "Ex.: FR 001/2026"} /><small className="field-hint">A referência interna será gerada automaticamente ao registar.</small></label><label className="form-label">Valor total (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label></div>
       <label className="form-label finance-due-title">Descrição<input value={title} onChange={(event) => { setTitle(event.target.value); setError(""); }} placeholder={isReceivable ? "Ex.: Prestação de serviços" : "Ex.: Compra de mercadorias"} /></label>
       <label className="form-label finance-due-counterparty">{isReceivable ? "Cliente" : "Fornecedor"}<input list={counterpartyListId} value={counterparty} onChange={(event) => { setCounterparty(event.target.value); setError(""); }} placeholder={isReceivable ? "Pesquisar ou indicar cliente" : "Pesquisar ou indicar fornecedor"} /><datalist id={counterpartyListId}>{eligibleContacts.map((contact) => <option value={contact.name} key={contact.id} />)}</datalist></label>
       <div className="finance-form-grid"><label className="form-label">Data de emissão<FinanceDatePicker value={issueDate} onChange={(value) => { setIssueDate(value); setError(""); }} ariaLabel="Data de emissão" /></label><label className="form-label">Data de vencimento<FinanceDatePicker value={dueDate} onChange={(value) => { setDueDate(value); setError(""); }} ariaLabel="Data de vencimento" /></label></div>
-      <label className="form-label finance-due-account">Conta contabilística de {isReceivable ? "rendimento" : "gasto"}<SearchableSelect value={counterAccountCode} onChange={(next) => { setCounterAccountCode(next); setError(""); }} ariaLabel="Conta contabilística" options={validCounterAccounts.map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))} /></label>
+      <label className="form-label finance-due-account">Conta contabilística de {isReceivable ? "rendimento" : "gasto"}<SearchableSelect value={counterAccountCode} onChange={(next) => { setCounterAccountCode(next); setError(""); }} ariaLabel="Conta contabilística" portalMenu options={validCounterAccounts.map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))} /></label>
       <p className="finance-modal-note">O documento origina um lançamento equilibrado agora. Os pagamentos ou recebimentos posteriores apenas liquidam o saldo em aberto.</p>
-      {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Registar documento</button></div>
-    </form>
-  </div></div>;
+    </ModalShell>
+  );
 }
 
 function FinanceDirectMovementModal({ account, direction, onClose, onSave }: { account: FinanceAccount; direction: "Entrada" | "Saída"; onClose: () => void; onSave: (movement: { date: string; description: string; reference: string; amount: number; counterAccountCode: string }, operationId: string) => string | null }) {
@@ -2909,18 +3007,31 @@ function FinanceDirectMovementModal({ account, direction, onClose, onSave }: { a
   };
   const isInflow = direction === "Entrada";
 
-  return <div className="modal-backdrop finance-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal finance-modal finance-direct-modal" role="dialog" aria-modal="true" aria-labelledby="finance-movement-title">
-    <div className="modal-header"><div><span className="eyebrow">TESOURARIA · {isInflow ? "ENTRADA" : "SAÍDA"}</span><h2 id="finance-movement-title">Registar {isInflow ? "entrada" : "saída"} · {account.name}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-    <form onSubmit={submit}>
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow={`Tesouraria · ${isInflow ? "Entrada" : "Saída"}`}
+      title={`Registar ${isInflow ? "entrada" : "saída"} · ${account.name}`}
+      size="lg"
+      mobileMode="sheet"
+      className="finance-modal finance-direct-modal"
+      backdropClassName="finance-modal-backdrop"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar movimento</button>
+        </>
+      }
+    >
       <label className="form-label finance-direct-description">Descrição<input value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Ex.: Comissão bancária" /></label>
       <div className="finance-form-grid"><label className="form-label">Valor (AOA)<input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} placeholder="0,00" /></label><label className="form-label">Data<FinanceDatePicker value={date} onChange={(value) => { setDate(value); setError(""); }} ariaLabel="Data do movimento" /></label></div>
       <label className="form-label finance-direct-reference">Documento / referência (opcional)<input value={reference} onChange={(event) => { setReference(event.target.value); setError(""); }} placeholder="Ex.: comprovativo ou extrato" /></label>
-      <label className="form-label finance-direct-account">Conta de contrapartida · PGC<SearchableSelect value={counterAccountCode} onChange={(next) => { setCounterAccountCode(next); setError(""); }} ariaLabel="Conta de contrapartida PGC" options={accounts.map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
+      <label className="form-label finance-direct-account">Conta de contrapartida · PGC<SearchableSelect value={counterAccountCode} onChange={(next) => { setCounterAccountCode(next); setError(""); }} ariaLabel="Conta de contrapartida PGC" portalMenu options={accounts.map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
       <p className="finance-modal-note">O movimento atualiza o saldo e cria um lançamento equilibrado. Use a liquidação para clientes/fornecedores e «Transferir» para movimentos entre contas.</p>
-      {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar movimento</button></div>
-    </form>
-  </div></div>;
+    </ModalShell>
+  );
 }
 
 function FinanceDrawer({ className, label, onClose, children }: { className: string; label: string; onClose: () => void; children: ReactNode }) {
@@ -3305,51 +3416,63 @@ function ContactModal({ contact, contacts, onClose, onOpenExisting, onSave }: {
     else onClose();
   };
 
-  return typeof document === "undefined" ? null : createPortal(<div className="modal-backdrop finance-modal-backdrop dashboard-aurora" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="modal finance-modal contact-modal" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
-      <div className="modal-header"><div><span className="eyebrow">GESTÃO · CONTACTOS</span><h2 id="contact-modal-title">{title}</h2><p className="contact-modal-subtitle">Organize os dados fiscais, contactos e condições comerciais desta entidade.</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-      <form onSubmit={submit}>
-        <div className="contact-modal-content">
-          <section className="contact-form-section">
-            <div className="contact-form-section-heading"><h3>Identificação</h3><p>Dados principais e classificação da entidade.</p></div>
-            <div className="contact-form-grid">
-              <fieldset className="contact-fieldset contact-kind-field"><legend>Tipo de contacto</legend><div className="contact-kind-options">{(["Cliente", "Fornecedor", "Ambos"] as const).map((option) => <label key={option}><input type="radio" name="contact-kind" value={option} checked={kind === option} onChange={() => { setKind(option); setError(""); }} /><span>{option}</span></label>)}</div></fieldset>
-              <fieldset className="contact-fieldset contact-entity-field"><legend>Tipo de entidade</legend><div className="contact-kind-options">{(["Empresa", "Particular"] as const).map((option) => <label key={option}><input type="radio" name="contact-entity" value={option} checked={entityType === option} onChange={() => setEntityType(option)} /><span>{option}</span></label>)}</div></fieldset>
-              <label className="form-label contact-name-field">{entityType === "Empresa" ? "Nome da empresa *" : "Nome completo *"}<input autoFocus required value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder={entityType === "Empresa" ? "Nome ou razão social" : "Nome do cliente"} /></label>
-              <label className="form-label">NIF *<input required value={nif} onChange={(event) => { setNif(event.target.value); setError(""); setNifChangeConfirmed(false); }} placeholder="Número de identificação fiscal" /></label>
-              {duplicateNifContact && <div className="contact-nif-match" role="status">Este NIF já está associado a <strong>{duplicateNifContact.name}</strong>.<button type="button" onClick={() => onOpenExisting(duplicateNifContact)}>Abrir contacto existente</button></div>}
-              {nifChanged && <label className="contact-nif-confirm"><input type="checkbox" checked={nifChangeConfirmed} onChange={(event) => { setNifChangeConfirmed(event.target.checked); setError(""); }} /><span>Confirmo a alteração do NIF de {contact?.nif} para {nif}.</span></label>}
-            </div>
-          </section>
-          <section className="contact-form-section">
-            <div className="contact-form-section-heading"><h3>Contacto e localização</h3><p>Como contactar esta entidade e onde está localizada.</p></div>
-            <div className="contact-form-grid">
-              <label className="form-label">Telefone<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+244 9xx xxx xxx" /></label>
-              <label className="form-label">E-mail<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nome@empresa.ao" /></label>
-              <label className="form-label contact-address-field">Endereço<input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Rua, bairro ou município" /></label>
-              <label className="form-label">Município<input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Ex.: Luanda" /></label>
-              <label className="form-label">Província<input value={province} onChange={(event) => setProvince(event.target.value)} placeholder="Ex.: Luanda" /></label>
-              <label className="form-label">País<input value={country} onChange={(event) => setCountry(event.target.value)} /></label>
-              <label className="form-label contact-person-field">Pessoa de contacto<input value={contactPerson} onChange={(event) => setContactPerson(event.target.value)} placeholder="Nome do responsável" /></label>
-            </div>
-          </section>
-          <section className="contact-form-section">
-            <div className="contact-form-section-heading"><h3>Condições comerciais</h3><p>Defina as condições de pagamento e as contas de registo.</p></div>
-            <div className="contact-form-grid">
-              <label className="form-label">Condições de pagamento *<SearchableSelect className="contact-payment-select" value={paymentTerms} onChange={setPaymentTerms} ariaLabel="Condições de pagamento" portalMenu options={["Pronto pagamento", "15 dias", "30 dias", "45 dias", "60 dias"]} /></label>
-              {kind !== "Fornecedor" && <label className="form-label">Limite de crédito (Kz)<input inputMode="decimal" value={creditLimit} onChange={(event) => { setCreditLimit(event.target.value); setError(""); }} placeholder="Sem limite definido" /></label>}
-              {kind !== "Fornecedor" && <label className="form-label contact-account-field">Conta contabilística · Cliente *<SearchableSelect value={customerAccountCode} onChange={setCustomerAccountCode} ariaLabel="Conta contabilística de cliente" placeholder="Selecionar conta analítica ativa" portalMenu options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Cliente", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
-              {kind !== "Cliente" && <label className="form-label contact-account-field">Conta contabilística · Fornecedor *<SearchableSelect value={supplierAccountCode} onChange={setSupplierAccountCode} ariaLabel="Conta contabilística de fornecedor" placeholder="Selecionar conta analítica ativa" portalMenu options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Fornecedor", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
-              <label className="form-label contact-notes-field">Observações<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} placeholder="Notas internas opcionais" /></label>
-            </div>
-            <p className="finance-modal-note">A conta de terceiro deve ser uma conta da classe 3, ativa e autorizada para lançamentos diretos no PGC desta empresa.</p>
-          </section>
-          {error && <div className="form-error" role="alert">{error}</div>}
-        </div>
-        <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar contacto</button></div>
-      </form>
-    </div>
-  </div>, document.body);
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow="Gestão · Contactos"
+      title={title}
+      subtitle="Organize os dados fiscais, contactos e condições comerciais desta entidade."
+      size="xl"
+      mobileMode="sheet"
+      className="finance-modal contact-modal"
+      backdropClassName="finance-modal-backdrop"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="check" size={16} /> Guardar contacto</button>
+        </>
+      }
+    >
+      <div className="contact-modal-content">
+        <section className="contact-form-section">
+          <div className="contact-form-section-heading"><h3>Identificação</h3><p>Dados principais e classificação da entidade.</p></div>
+          <div className="contact-form-grid">
+            <fieldset className="contact-fieldset contact-kind-field"><legend>Tipo de contacto</legend><div className="contact-kind-options">{(["Cliente", "Fornecedor", "Ambos"] as const).map((option) => <label key={option}><input type="radio" name="contact-kind" value={option} checked={kind === option} onChange={() => { setKind(option); setError(""); }} /><span>{option}</span></label>)}</div></fieldset>
+            <fieldset className="contact-fieldset contact-entity-field"><legend>Tipo de entidade</legend><div className="contact-kind-options">{(["Empresa", "Particular"] as const).map((option) => <label key={option}><input type="radio" name="contact-entity" value={option} checked={entityType === option} onChange={() => setEntityType(option)} /><span>{option}</span></label>)}</div></fieldset>
+            <label className="form-label contact-name-field">{entityType === "Empresa" ? "Nome da empresa *" : "Nome completo *"}<input autoFocus required value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder={entityType === "Empresa" ? "Nome ou razão social" : "Nome do cliente"} /></label>
+            <label className="form-label">NIF *<input required value={nif} onChange={(event) => { setNif(event.target.value); setError(""); setNifChangeConfirmed(false); }} placeholder="Número de identificação fiscal" /></label>
+            {duplicateNifContact && <div className="contact-nif-match" role="status">Este NIF já está associado a <strong>{duplicateNifContact.name}</strong>.<button type="button" onClick={() => onOpenExisting(duplicateNifContact)}>Abrir contacto existente</button></div>}
+            {nifChanged && <label className="contact-nif-confirm"><input type="checkbox" checked={nifChangeConfirmed} onChange={(event) => { setNifChangeConfirmed(event.target.checked); setError(""); }} /><span>Confirmo a alteração do NIF de {contact?.nif} para {nif}.</span></label>}
+          </div>
+        </section>
+        <section className="contact-form-section">
+          <div className="contact-form-section-heading"><h3>Contacto e localização</h3><p>Como contactar esta entidade e onde está localizada.</p></div>
+          <div className="contact-form-grid">
+            <label className="form-label">Telefone<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+244 9xx xxx xxx" /></label>
+            <label className="form-label">E-mail<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nome@empresa.ao" /></label>
+            <label className="form-label contact-address-field">Endereço<input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Rua, bairro ou município" /></label>
+            <label className="form-label">Município<input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Ex.: Luanda" /></label>
+            <label className="form-label">Província<input value={province} onChange={(event) => setProvince(event.target.value)} placeholder="Ex.: Luanda" /></label>
+            <label className="form-label">País<input value={country} onChange={(event) => setCountry(event.target.value)} /></label>
+            <label className="form-label contact-person-field">Pessoa de contacto<input value={contactPerson} onChange={(event) => setContactPerson(event.target.value)} placeholder="Nome do responsável" /></label>
+          </div>
+        </section>
+        <section className="contact-form-section">
+          <div className="contact-form-section-heading"><h3>Condições comerciais</h3><p>Defina as condições de pagamento e as contas de registo.</p></div>
+          <div className="contact-form-grid">
+            <label className="form-label">Condições de pagamento *<SearchableSelect className="contact-payment-select" value={paymentTerms} onChange={setPaymentTerms} ariaLabel="Condições de pagamento" portalMenu options={["Pronto pagamento", "15 dias", "30 dias", "45 dias", "60 dias"]} /></label>
+            {kind !== "Fornecedor" && <label className="form-label">Limite de crédito (Kz)<input inputMode="decimal" value={creditLimit} onChange={(event) => { setCreditLimit(event.target.value); setError(""); }} placeholder="Sem limite definido" /></label>}
+            {kind !== "Fornecedor" && <label className="form-label contact-account-field">Conta contabilística · Cliente *<SearchableSelect value={customerAccountCode} onChange={setCustomerAccountCode} ariaLabel="Conta contabilística de cliente" placeholder="Selecionar conta analítica ativa" portalMenu options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Cliente", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
+            {kind !== "Cliente" && <label className="form-label contact-account-field">Conta contabilística · Fornecedor *<SearchableSelect value={supplierAccountCode} onChange={setSupplierAccountCode} ariaLabel="Conta contabilística de fornecedor" placeholder="Selecionar conta analítica ativa" portalMenu options={[{ value: "", label: "Selecionar conta analítica ativa" }, ...getThirdPartyAccountOptions("Fornecedor", journalAccounts).map((account) => ({ value: account.code, label: `${account.code} · ${account.name}` }))]} /></label>}
+            <label className="form-label contact-notes-field">Observações<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} placeholder="Notas internas opcionais" /></label>
+          </div>
+          <p className="finance-modal-note">A conta de terceiro deve ser uma conta da classe 3, ativa e autorizada para lançamentos diretos no PGC desta empresa.</p>
+        </section>
+      </div>
+    </ModalShell>
+  );
 }
 
 function ContactProfile({ contact, contacts, dues, movements, journalEntries, tab, onTabChange, onEdit, onToggleContact, onCreateDue }: {
@@ -3909,19 +4032,30 @@ function DemoAccountantModal({ onClose, onSave }: {
     onClose();
   };
 
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="modal demo-accountant-modal" role="dialog" aria-modal="true" aria-labelledby="demo-accountant-title">
-      <div className="modal-header"><div><span className="eyebrow">ACESSOS · APPWRITE TEAMS</span><h2 id="demo-accountant-title">Convidar contabilista</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-      <form onSubmit={submit}>
-        <label className="form-label">Nome completo<input autoComplete="name" value={name} onChange={(event) => { setName(event.target.value); setError(""); }} required /></label>
-        <label className="form-label">E-mail<input autoComplete="email" type="email" value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} required /></label>
-        <label className="form-label">Perfil<input value="Contabilista" readOnly /></label>
-        <div className="demo-accountant-notice">Será enviado um convite real por e-mail através do Appwrite Teams para aceder à empresa.</div>
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose} disabled={pending}>Cancelar</button><button type="submit" className="button button-primary" disabled={pending}><Icon name="plus" size={16} /> {pending ? "A enviar convite..." : "Enviar convite"}</button></div>
-      </form>
-    </div>
-  </div>;
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow="Acessos · Appwrite Teams"
+      title="Convidar contabilista"
+      size="md"
+      mobileMode="sheet"
+      className="demo-accountant-modal"
+      closeDisabled={pending}
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose} disabled={pending}>Cancelar</button>
+          <button type="submit" className="button button-primary" disabled={pending}><Icon name="plus" size={16} /> {pending ? "A enviar convite..." : "Enviar convite"}</button>
+        </>
+      }
+    >
+      <label className="form-label">Nome completo<input autoComplete="name" value={name} onChange={(event) => { setName(event.target.value); setError(""); }} required /></label>
+      <label className="form-label">E-mail<input autoComplete="email" type="email" value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} required /></label>
+      <label className="form-label">Perfil<input value="Contabilista" readOnly /></label>
+      <div className="demo-accountant-notice">Será enviado um convite real por e-mail através do Appwrite Teams para aceder à empresa.</div>
+    </ModalShell>
+  );
 }
 
 function LedgerAccountModal({ onClose, onSave }: {
@@ -3969,29 +4103,56 @@ function LedgerAccountModal({ onClose, onSave }: {
     onClose();
   };
 
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="modal demo-accountant-modal" role="dialog" aria-modal="true" aria-labelledby="ledger-account-title">
-      <div className="modal-header"><div><span className="eyebrow">CONTABILIDADE · PGC ANGOLA</span><h2 id="ledger-account-title">Nova subconta PGC</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button></div>
-      <form onSubmit={submit}>
-        <div className="journal-config-grid">
-          <label className="form-label">Classe PGC<select value={classCode} onChange={(event) => {
-            const nextClass = event.target.value;
-            setClassCode(nextClass);
-            setNature(["1", "2", "4", "7"].includes(nextClass) ? "Devedora" : "Credora");
-            setError("");
-          }}>{accountClasses.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label>
-          <label className="form-label">Código *<input value={code} onChange={(event) => { setCode(event.target.value); setError(""); }} placeholder={`Ex.: ${classCode}.6`} required /></label>
+  return (
+    <ModalShell
+      onClose={onClose}
+      eyebrow="Contabilidade · PGC Angola"
+      title="Nova subconta PGC"
+      size="md"
+      mobileMode="sheet"
+      className="ledger-account-modal"
+      onSubmit={submit}
+      footer={
+        <>
+          {error && <div className="form-error kima-modal-footer-error" role="alert">{error}</div>}
+          <button type="button" className="button button-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="button button-primary"><Icon name="plus" size={16} /> Criar subconta</button>
+        </>
+      }
+    >
+      <div className="journal-config-grid">
+        <div className="form-label">
+          <span>Classe PGC</span>
+          <SearchableSelect
+            value={classCode}
+            onChange={(nextClass) => {
+              setClassCode(nextClass);
+              setNature(["1", "2", "4", "7"].includes(nextClass) ? "Devedora" : "Credora");
+              setError("");
+            }}
+            ariaLabel="Classe PGC"
+            portalMenu
+            options={accountClasses.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }))}
+          />
         </div>
-        <label className="form-label">Designação *<input value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Ex.: Combustíveis e lubrificantes" required /></label>
-        <div className="journal-config-grid">
-          <label className="form-label">Natureza<select value={nature} onChange={(event) => setNature(event.target.value as "Devedora" | "Credora")}><option value="Devedora">Devedora</option><option value="Credora">Credora</option></select></label>
-          <label className="form-label">Detalhe (opcional)<input value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Ex.: Despesas operacionais" /></label>
+        <label className="form-label">Código *<input value={code} onChange={(event) => { setCode(event.target.value); setError(""); }} placeholder={`Ex.: ${classCode}.6`} required /></label>
+      </div>
+      <label className="form-label">Designação *<input value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Ex.: Combustíveis e lubrificantes" required /></label>
+      <div className="journal-config-grid">
+        <div className="form-label">
+          <span>Natureza</span>
+          <SearchableSelect
+            value={nature}
+            onChange={(value) => setNature(value as "Devedora" | "Credora")}
+            ariaLabel="Natureza da conta"
+            portalMenu
+            options={["Devedora", "Credora"]}
+          />
         </div>
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancelar</button><button type="submit" className="button button-primary"><Icon name="plus" size={16} /> Criar subconta</button></div>
-      </form>
-    </div>
-  </div>;
+        <label className="form-label">Detalhe (opcional)<input value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Ex.: Despesas operacionais" /></label>
+      </div>
+    </ModalShell>
+  );
 }
 
     function SettingsPage({ settings, diaries, financeAccounts, accountants, accountantInviteLink, selectedId, onSelectOption, onSaveSettings, onSaveDiary, onToggleDiary, onSaveFinanceAccount, onToggleFinanceAccount, onAddAccountant, onManageAccountant, onRemoveAccountant, onSaveLedgerAccount, onToggleLedgerAccount }: {

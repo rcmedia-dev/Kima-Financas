@@ -44,7 +44,9 @@ Indeciso. O repositório demonstra uma integração entre contabilidade, finance
 
 - Nome confirmado: Kima.
 - O sistema usa uma interface administrativa densa, clara e profissional.
-- A interface existente utiliza Inter como família principal e uma identidade violeta/indigo.
+- A identidade visual aprovada é Aqua técnica: navegação petróleo, acções Aqua e superfícies claras.
+- Plus Jakarta Sans é a família tipográfica principal; verde fica reservado a estados de sucesso.
+- As cores de marca são `#103638` (petróleo), `#075F63` (Aqua), `#EDF5F4` (fundo) e `#D5E5E3` (divisórias).
 
 ## Evidence on Hand
 

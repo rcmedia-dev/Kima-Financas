@@ -78,17 +78,17 @@ function AuthIllustration() {
             <stop offset="1" stopColor="#ffffff" stopOpacity=".14" />
           </linearGradient>
           <linearGradient id="authIllLine" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#8ef0ff" />
-            <stop offset=".55" stopColor="#8ad2ff" />
-            <stop offset="1" stopColor="#7bbde8" />
+            <stop offset="0" stopColor="#dff1ef" />
+            <stop offset=".55" stopColor="#8bd5d0" />
+            <stop offset="1" stopColor="#49b5b0" />
           </linearGradient>
           <linearGradient id="authIllArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#8ef0ff" stopOpacity=".34" />
-            <stop offset="1" stopColor="#8ef0ff" stopOpacity="0" />
+            <stop offset="0" stopColor="#8bd5d0" stopOpacity=".34" />
+            <stop offset="1" stopColor="#8bd5d0" stopOpacity="0" />
           </linearGradient>
           <linearGradient id="authIllBar" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#aaeaff" stopOpacity=".95" />
-            <stop offset="1" stopColor="#49769f" stopOpacity=".45" />
+            <stop offset="0" stopColor="#dff1ef" stopOpacity=".95" />
+            <stop offset="1" stopColor="#0a9294" stopOpacity=".45" />
           </linearGradient>
         </defs>
 
@@ -97,12 +97,12 @@ function AuthIllustration() {
           <circle cx="344" cy="72" r="118" strokeOpacity=".07" />
         </g>
 
-        <g fill="none" stroke="#a7dbff" strokeLinecap="round">
+        <g fill="none" stroke="#a9c8c2" strokeLinecap="round">
           <path d="M120 268C118 226 168 196 232 176" strokeOpacity=".38" strokeDasharray="2 7" />
           <path d="M282 140C300 158 312 176 318 198" strokeOpacity=".3" strokeDasharray="2 7" />
         </g>
 
-        <g fill="#8ef0ff" fillOpacity=".6">
+        <g fill="#8bd5d0" fillOpacity=".6">
           <circle cx="120" cy="268" r="7" />
           <circle cx="318" cy="198" r="5" />
         </g>
@@ -113,11 +113,11 @@ function AuthIllustration() {
 
         <g>
           <rect x="42" y="92" width="232" height="152" rx="16" fill="url(#authIllGlass)" stroke="#ffffff" strokeOpacity=".42" />
-          <rect x="58" y="108" width="18" height="18" rx="5" fill="#9fe8ff" fillOpacity=".85" />
+          <rect x="58" y="108" width="18" height="18" rx="5" fill="#8bd5d0" fillOpacity=".85" />
           <rect x="86" y="110" width="86" height="5" rx="2.5" fill="#ffffff" fillOpacity=".55" />
           <rect x="86" y="120" width="52" height="4" rx="2" fill="#ffffff" fillOpacity=".26" />
           <path className="auth-chart-area" d="M58 204C74 196 82 180 96 176C110 172 118 190 128 188C140 186 152 160 166 158C182 156 190 172 204 170C222 167 238 154 256 146V232H58Z" fill="url(#authIllArea)" />
-          <path d="M58 204C74 196 82 180 96 176C110 172 118 190 128 188C140 186 152 160 166 158C182 156 190 172 204 170C222 167 238 154 256 146" fill="none" stroke="#8ef0ff" strokeWidth="5" strokeLinecap="round" strokeOpacity=".26" />
+          <path d="M58 204C74 196 82 180 96 176C110 172 118 190 128 188C140 186 152 160 166 158C182 156 190 172 204 170C222 167 238 154 256 146" fill="none" stroke="#8bd5d0" strokeWidth="5" strokeLinecap="round" strokeOpacity=".26" />
           <path className="auth-chart-line" d="M58 204C74 196 82 180 96 176C110 172 118 190 128 188C140 186 152 160 166 158C182 156 190 172 204 170C222 167 238 154 256 146" fill="none" stroke="url(#authIllLine)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M58 216C86 212 108 200 132 206C160 213 190 196 214 200C232 203 244 196 256 194" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeOpacity=".34" strokeLinecap="round" />
           <circle className="auth-chart-point" cx="166" cy="158" r="4.6" fill="#ffffff" />
